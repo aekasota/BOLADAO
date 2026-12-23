@@ -633,6 +633,16 @@ async fn acquire_workshop<F: FnMut(&Job)>(
     }
 }
 
+/// yt-dlp takes its turn like any program: below normal, a busy processor leaves a download at 0%
+/// for minutes. Game Mode, which sends the Workshop to idle, still keeps it out of the game's way.
+fn download_priority(workshop: ProcessPriority) -> ProcessPriority {
+    if workshop == ProcessPriority::Idle {
+        ProcessPriority::BelowNormal
+    } else {
+        ProcessPriority::Normal
+    }
+}
+
 /// Executes a download or a local edit through final delivery.
 #[allow(clippy::too_many_arguments)]
 pub async fn execute_job_pipeline<F>(
@@ -867,7 +877,7 @@ where
             &handle.job_group,
             &bins.ytdlp_exe(),
             &args,
-            ProcessPriority::BelowNormal,
+            download_priority(workshop_priority),
             None,
         ) {
             Ok(c) => c,
@@ -1479,7 +1489,7 @@ async fn broken_clip(
     args.push(file.as_os_str().to_owned());
     // An ffprobe that does not run proves nothing about the file.
     let (code, stdout, stderr) =
-        crate::winproc::run_hidden_output(ffprobe, &args, ProcessPriority::BelowNormal)
+        crate::winproc::run_hidden_output(ffprobe, &args, ProcessPriority::Normal)
             .await
             .ok()?;
     let broken = if code == 0 {
@@ -1638,6 +1648,18 @@ pub(crate) fn test_job(root: &Path, state: JobState) -> Job {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_download_only_steps_aside_in_game_mode() {
+        assert_eq!(
+            download_priority(ProcessPriority::BelowNormal),
+            ProcessPriority::Normal
+        );
+        assert_eq!(
+            download_priority(ProcessPriority::Idle),
+            ProcessPriority::BelowNormal
+        );
+    }
 
     #[test]
     fn the_log_hides_only_the_private_part_of_a_line() {

@@ -15,6 +15,7 @@ describe("blockedFiles", () => {
         "docs/CELULAR.md",
         "docs/NOTAS-2.0.0.md",
         "docs/NOTAS-2.1.0.md",
+        "docs/NOTAS-2.1.1.md",
         "docs/arquitetura-claro.svg",
         "docs/arquitetura-escuro.svg",
         "docs/screenshots/baixar.png",

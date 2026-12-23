@@ -492,57 +492,83 @@ fn connect_wait(public_only: bool) -> Duration {
     Duration::from_secs(if public_only { 4 } else { 10 })
 }
 
-/// Tries each address in order; one that does not answer in `wait` gives way to the next.
+/// The system's order with the two families taking turns: a home whose IPv6 leads nowhere reaches
+/// IPv4 on the second attempt, not after every IPv6 address of the site.
+fn alternate(addrs: Vec<SocketAddr>) -> Vec<SocketAddr> {
+    let first_is_v6 = addrs.first().is_some_and(SocketAddr::is_ipv6);
+    let (mut one, mut other): (VecDeque<_>, VecDeque<_>) =
+        addrs.into_iter().partition(|a| a.is_ipv6() == first_is_v6);
+    let mut turns = Vec::with_capacity(one.len() + other.len());
+    while !one.is_empty() || !other.is_empty() {
+        turns.extend(one.pop_front());
+        turns.extend(other.pop_front());
+    }
+    turns
+}
+
+/// How long an address stays silent before the next one is tried alongside it. Longer than a
+/// browser's quarter of a second: YouTube signs a media link for the address that asked for it, so
+/// one lost packet, sent again after a second, must not move the download to the other family.
+const HEAD_START: Duration = Duration::from_millis(1500);
+
+/// The first address to answer wins. A silent one is given up after `wait`, but the others do
+/// not stand in line behind it: each dead route used to cost its whole `wait`, on every
+/// connection.
 async fn connect_any(addrs: Vec<SocketAddr>, wait: Duration) -> io::Result<TcpStream> {
     let mut last_err = io::Error::new(io::ErrorKind::NotFound, "Nenhum endereço resolvido");
-    for addr in addrs {
-        let domain = if addr.is_ipv4() {
-            Domain::IPV4
-        } else {
-            Domain::IPV6
-        };
-        let sock = Socket::new(domain, Type::STREAM, Some(Protocol::TCP))?;
-        let _ = sock.set_recv_buffer_size(OUTBOUND_SO_RCVBUF);
-        let _ = sock.set_nodelay(true);
-        sock.set_nonblocking(true)?;
-
-        // A non-blocking connect reports "in progress": WSAEWOULDBLOCK (10035) on Windows,
-        // EINPROGRESS on Linux (115) and macOS (36).
-        #[cfg(windows)]
-        let connect_pending = 10035;
-        #[cfg(unix)]
-        let connect_pending = libc::EINPROGRESS;
-        match sock.connect(&addr.into()) {
-            Ok(()) => {}
-            Err(err)
-                if err.raw_os_error() == Some(connect_pending)
-                    || err.kind() == io::ErrorKind::WouldBlock => {}
-            Err(err) => {
-                last_err = err;
-                continue;
-            }
+    let mut next = alternate(addrs).into_iter();
+    // Dropped on return, which closes the attempts that lost.
+    let mut tries = tokio::task::JoinSet::new();
+    loop {
+        if let Some(addr) = next.next() {
+            tries.spawn(connect_one(addr, wait));
         }
-
-        let std_stream: std::net::TcpStream = sock.into();
-        let tokio_stream = TcpStream::from_std(std_stream)?;
-        match tokio::time::timeout(wait, tokio_stream.writable()).await {
-            Ok(Ok(())) => {}
-            Ok(Err(e)) => {
-                last_err = e;
-                continue;
-            }
-            Err(_) => {
-                last_err = io::ErrorKind::TimedOut.into();
-                continue;
-            }
+        let head_start = if next.len() > 0 { HEAD_START } else { wait };
+        match tokio::time::timeout(head_start, tries.join_next()).await {
+            Ok(Some(Ok(Ok(stream)))) => return Ok(stream),
+            Ok(Some(Ok(Err(e)))) => last_err = e,
+            Ok(None) => return Err(last_err),
+            // Still silent, or an attempt that did not run: on to the next address.
+            Err(_) | Ok(Some(Err(_))) => {}
         }
-        if let Some(err) = tokio_stream.take_error()? {
-            last_err = err;
-            continue;
-        }
-        return Ok(tokio_stream);
     }
-    Err(last_err)
+}
+
+async fn connect_one(addr: SocketAddr, wait: Duration) -> io::Result<TcpStream> {
+    let domain = if addr.is_ipv4() {
+        Domain::IPV4
+    } else {
+        Domain::IPV6
+    };
+    let sock = Socket::new(domain, Type::STREAM, Some(Protocol::TCP))?;
+    let _ = sock.set_recv_buffer_size(OUTBOUND_SO_RCVBUF);
+    let _ = sock.set_nodelay(true);
+    sock.set_nonblocking(true)?;
+
+    // A non-blocking connect reports "in progress": WSAEWOULDBLOCK (10035) on Windows,
+    // EINPROGRESS on Linux (115) and macOS (36).
+    #[cfg(windows)]
+    let connect_pending = 10035;
+    #[cfg(unix)]
+    let connect_pending = libc::EINPROGRESS;
+    match sock.connect(&addr.into()) {
+        Err(err)
+            if err.raw_os_error() != Some(connect_pending)
+                && err.kind() != io::ErrorKind::WouldBlock =>
+        {
+            return Err(err)
+        }
+        _ => {}
+    }
+
+    let stream = TcpStream::from_std(sock.into())?;
+    tokio::time::timeout(wait, stream.writable())
+        .await
+        .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))??;
+    match stream.take_error()? {
+        Some(err) => Err(err),
+        None => Ok(stream),
+    }
 }
 
 fn youtube_host(host: &str) -> bool {
@@ -784,6 +810,34 @@ mod tests {
             started.elapsed() < std::time::Duration::from_secs(3),
             "the desktop proxy never hangs on a dead host"
         );
+    }
+
+    #[tokio::test]
+    async fn a_silent_address_costs_a_moment() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let open = listener.local_addr().unwrap();
+        // Two dead routes ahead of the good one, with the desktop's real wait.
+        let silent = ["[2001:db8::1]:9", "192.0.2.1:9"].map(|a| a.parse().unwrap());
+        let started = std::time::Instant::now();
+        let stream =
+            super::connect_any(vec![silent[0], silent[1], open], super::connect_wait(false))
+                .await
+                .unwrap();
+        assert_eq!(stream.peer_addr().unwrap(), open);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
+
+    #[test]
+    fn a_dead_family_never_holds_the_other_one() {
+        let of = |list: &[&str]| -> Vec<std::net::SocketAddr> {
+            list.iter().map(|a| a.parse().unwrap()).collect()
+        };
+        let six = ["[2800::1]:1", "[2800::2]:1", "[2800::3]:1"];
+        assert_eq!(
+            super::alternate(of(&[six[0], six[1], six[2], "8.8.8.8:1"])),
+            of(&[six[0], "8.8.8.8:1", six[1], six[2]])
+        );
+        assert_eq!(super::alternate(of(&six)), of(&six));
     }
 
     #[test]

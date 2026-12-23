@@ -145,14 +145,16 @@ export const LibraryTab = React.memo(function LibraryTab() {
       setEntries((prev) => withLatest(prev, page));
       setSelected((prev) => page.find((e) => e.id === prev?.id) ?? prev);
     };
-    const listening = safeListen("job:completed", () => {
+    const soon = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(latest, 300);
-    });
+    };
+    // Loudness and waveform come later: measuring them never holds the end of the download.
+    const listening = ["job:completed", "library:measured"].map((event) => safeListen(event, soon));
     return () => {
       live = false;
       window.clearTimeout(timer);
-      void listening.then((off) => off());
+      for (const l of listening) void l.then((off) => off());
     };
   }, [search, modeFilter]);
 

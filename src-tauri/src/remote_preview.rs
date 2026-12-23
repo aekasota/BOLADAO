@@ -163,7 +163,7 @@ pub(crate) async fn generate(
             &group,
             &state.bins.ytdlp_exe(),
             args.clone(),
-            ProcessPriority::BelowNormal,
+            ProcessPriority::Normal,
             Some(&work),
         )
         .map_err(|_| "engine")?;

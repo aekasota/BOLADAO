@@ -329,21 +329,14 @@ impl QueueManager {
             .map_err(|_| "worker".to_string())??;
         self.emit_queue_changed();
         self.update_taskbar_progress();
-        if let Some(entry) = entry {
-            let (details, waveform_url) = analyze_completed_file(
-                entry.id,
-                &entry.primary_path,
-                entry.mode,
-                &self.bins,
-                entry.details.sample_hash.clone(),
-            )
-            .await;
-            let _ = self.library.finish_analysis(entry, details, waveform_url);
-        }
         if let Some(app) = self.app_handle.read().clone() {
             let _ = app.emit("job:completed", &job.id);
         }
         self.wake_scheduler();
+        if let Some(entry) = entry {
+            let me = self.clone();
+            tokio::spawn(async move { me.measure(entry).await });
+        }
         Ok(())
     }
 
@@ -2113,22 +2106,6 @@ impl QueueManager {
             }
             if temporary {
                 crate::mobile::mark_completed(&finished_job);
-            } else if let Some(entry) = entry {
-                let (details, waveform_url) = analyze_completed_file(
-                    entry.id,
-                    &entry.primary_path,
-                    entry.mode,
-                    &self.bins,
-                    entry.details.sample_hash.clone(),
-                )
-                .await;
-                if self
-                    .library
-                    .finish_analysis(entry, details, waveform_url)
-                    .is_err()
-                {
-                    eprintln!("Library analysis could not be saved");
-                }
             }
 
             if let Some(app) = self.app_handle.read().clone() {
@@ -2163,6 +2140,33 @@ impl QueueManager {
         self.emit_queue_changed();
         self.update_taskbar_progress();
         self.wake_scheduler();
+        if let Some(entry) = entry {
+            self.measure(entry).await;
+        }
+    }
+
+    /// Loudness, format and waveform of a finished file, for its Library page. It runs at idle
+    /// priority, which on a busy processor can take minutes: only call it once everyone was told
+    /// that the job is done.
+    async fn measure(&self, entry: LibraryEntry) {
+        let (details, waveform_url) = analyze_completed_file(
+            entry.id,
+            &entry.primary_path,
+            entry.mode,
+            &self.bins,
+            entry.details.sample_hash.clone(),
+        )
+        .await;
+        if self
+            .library
+            .finish_analysis(entry, details, waveform_url)
+            .is_err()
+        {
+            eprintln!("Library analysis could not be saved");
+        }
+        if let Some(app) = self.app_handle.read().clone() {
+            let _ = app.emit("library:measured", ());
+        }
     }
 
     fn emit_mobile_completion(&self, app: &AppHandle, job: &Job) {
@@ -3701,6 +3705,21 @@ mod tests {
             })
             .unwrap();
         assert_eq!(queue.get_job(job.id).unwrap().state, JobState::Queued);
+    }
+
+    /// 2.1.0 measured the file first: a finished download stayed on screen as running for as long
+    /// as the measure took. Without a window there is nothing to observe, so this reads the source.
+    #[test]
+    fn the_end_of_a_download_is_told_before_its_file_is_measured() {
+        // Git may check this file out with Windows line endings.
+        let source = include_str!("mod.rs").replace('\r', "");
+        let start = source.find("async fn run_single_job_task").unwrap();
+        let end = start + source[start..].find("\n    }\n").unwrap();
+        let run = &source[start..end];
+        let measured = run.find("self.measure(").unwrap();
+        assert!(run.rfind("self.emit_queue_changed()").unwrap() < measured);
+        assert!(run.rfind("\"job:completed\"").unwrap() < measured);
+        assert!(!run.contains("analyze_completed_file"));
     }
 
     #[tokio::test]

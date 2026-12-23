@@ -990,7 +990,7 @@ pub async fn generate_spectrogram_and_cutoff(
             spec_out.as_os_str().to_os_string(),
         ];
         let (code, _, stderr) =
-            run_hidden_output(&bins.ffmpeg_exe(), &args, ProcessPriority::BelowNormal)
+            run_hidden_output(&bins.ffmpeg_exe(), &args, ProcessPriority::Normal)
                 .await
                 .map_err(|e| {
                     tr!(
@@ -1032,7 +1032,7 @@ async fn detect_16khz_shelf_cutoff(path: &Path, bins: &BinManager) -> Option<Str
                 OsString::from("null"),
                 OsString::from("-"),
             ];
-            let (_, _, stderr) = run_hidden_output(&ff, &args, ProcessPriority::Idle)
+            let (_, _, stderr) = run_hidden_output(&ff, &args, ProcessPriority::Normal)
                 .await
                 .ok()?;
             stderr.lines().rev().find_map(|l| {

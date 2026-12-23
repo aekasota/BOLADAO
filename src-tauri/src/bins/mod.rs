@@ -803,7 +803,7 @@ impl BinManager {
         if let Ok((_, stdout, stderr)) = run_hidden_output(
             &ff,
             &[OsString::from("-hide_banner"), OsString::from("-filters")],
-            ProcessPriority::BelowNormal,
+            ProcessPriority::Normal,
         )
         .await
         {
@@ -835,14 +835,14 @@ impl BinManager {
         ]
         .map(OsString::from);
         caps.has_soxr = matches!(
-            run_hidden_output(&ff, &soxr_test, ProcessPriority::BelowNormal).await,
+            run_hidden_output(&ff, &soxr_test, ProcessPriority::Normal).await,
             Ok((0, _, _))
         );
 
         if let Ok((code, stdout, stderr)) = run_hidden_output(
             &ff,
             &[OsString::from("-hide_banner"), OsString::from("-encoders")],
-            ProcessPriority::BelowNormal,
+            ProcessPriority::Normal,
         )
         .await
         {
@@ -910,7 +910,7 @@ impl BinManager {
             OsString::from(format!("deno:{}", self.deno_exe().display())),
         ];
         let (_, stdout, stderr) =
-            run_hidden_output(&self.ytdlp_exe(), &args, ProcessPriority::BelowNormal)
+            run_hidden_output(&self.ytdlp_exe(), &args, ProcessPriority::Normal)
                 .await
                 .map_err(|e| {
                     tr!(
@@ -945,7 +945,7 @@ impl BinManager {
             OsString::from("--list-extractors"),
         ];
         let (code, stdout, stderr) =
-            run_hidden_output(&self.ytdlp_exe(), &args, ProcessPriority::BelowNormal)
+            run_hidden_output(&self.ytdlp_exe(), &args, ProcessPriority::Normal)
                 .await
                 .map_err(|e| {
                     tr!(

@@ -46,7 +46,7 @@ import { Button, Chip, Disclosure, Toggle, Tooltip, TooltipKey } from "../ui/Pri
 import { chord, conflict, defaults, fixedCommand, ids, keyLabel, useShortcuts } from "./shortcuts";
 import { PLATFORM } from "../lib/platform";
 import { openPhonePanel } from "./phonePanel";
-import { NEWS_2_0_0, NEWS_2_1_0, NEWS_BEFORE, NEWS_TITLE, NewsAction, NewsItem } from "./news";
+import { NEWS_2_0_0, NEWS_2_1_0, NEWS_BEFORE, NEWS_TITLE, NEWS_VERSION, NewsAction, NewsItem } from "./news";
 import { christmasAvailable } from "../theme/natal/availability";
 import "./tools.css";
 
@@ -332,10 +332,14 @@ export function Tools({ update }: { update?: string }) {
     void versions
       .then((v) => {
         if (!alive) return;
-        const version = v.current;
-        const due = newsDue(v, localStorage.getItem("boladao.news.seen"), localStorage.getItem("boladao.news.pending"));
-        if (due) store("boladao.news.pending", version);
-        store("boladao.news.healthy", version);
+        const due = newsDue(
+          v,
+          localStorage.getItem("boladao.news.seen"),
+          localStorage.getItem("boladao.news.pending"),
+          NEWS_VERSION,
+        );
+        if (due) store("boladao.news.pending", NEWS_VERSION);
+        store("boladao.news.healthy", v.current);
         unseen(due);
         if (!due) return;
         const started = Date.now();
@@ -352,7 +356,7 @@ export function Tools({ update }: { update?: string }) {
             Date.now() - started,
           );
           if (moment === "wait") timer = setTimeout(wait, 30000);
-          else if (moment === "show" && localStorage.getItem("boladao.news.seen") !== version) show("news");
+          else if (moment === "show" && localStorage.getItem("boladao.news.seen") !== NEWS_VERSION) show("news");
         };
         timer=setTimeout(wait, 4000);
       })
@@ -675,9 +679,12 @@ export function Tools({ update }: { update?: string }) {
     select(0);
     search("");
     if (view === "news") {
-      void getVersion()
-        .then((v) => {localStorage.setItem("boladao.news.seen", v);localStorage.removeItem("boladao.news.pending");})
-        .catch(() => {});
+      try {
+        localStorage.setItem("boladao.news.seen", NEWS_VERSION);
+        localStorage.removeItem("boladao.news.pending");
+      } catch {
+        /* Without storage the news simply shows again next time. */
+      }
       unseen(false);
     }
   }, [view]);

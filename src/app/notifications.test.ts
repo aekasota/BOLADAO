@@ -65,6 +65,17 @@ it("novidades pela versão anterior do backend, inclusive para quem vem da 1.3.0
   expect(newsDue({ current: "2.0.0", previous: "2.1.0", first_run: false }, null, null)).toBe(false);
 });
 
+it("uma versão só de correção não reabre as novidades que a pessoa já viu", () => {
+  const fix = { current: "2.1.1", previous: "2.1.0", first_run: false };
+  expect(newsDue(fix, "2.1.0", null, "2.1.0")).toBe(false);
+  // Installed at 2.1.0: there was nothing new to tell, and a fix does not change that.
+  expect(newsDue(fix, null, null, "2.1.0")).toBe(false);
+  // Marked in 2.1.0 and never opened, or straight from 2.0.0: still owed.
+  expect(newsDue(fix, null, "2.1.0", "2.1.0")).toBe(true);
+  expect(newsDue({ ...fix, previous: "2.0.0" }, "2.0.0", null, "2.1.0")).toBe(true);
+  expect(newsDue({ ...fix, previous: "2.1.1" }, "2.1.0", null, "2.1.0")).toBe(false);
+});
+
 it("espera um momento livre, mas não para sempre", () => {
   const calm = { hidden: false, dialog: false, busy: false };
   expect(newsMoment(calm, 0)).toBe("show");

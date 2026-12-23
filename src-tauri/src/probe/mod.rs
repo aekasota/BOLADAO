@@ -356,18 +356,16 @@ fn build_probe_args(
 
 /// Runs the engine with a ceiling. `None` means it was still running at `limit`: dropping the
 /// run kills its whole tree (yt-dlp, Deno, FFmpeg), so a stuck reading never holds a source,
-/// the scheduler or the site's turn forever.
+/// the scheduler or the site's turn forever. Someone is looking at the link they pasted, so it
+/// takes its turn like any program: below normal, a busy processor makes seconds into minutes.
 async fn run_bounded(
     exe: &std::path::Path,
     args: &[OsString],
     limit: Duration,
 ) -> Option<std::io::Result<(i32, String, String)>> {
-    tokio::time::timeout(
-        limit,
-        run_hidden_output(exe, args, ProcessPriority::BelowNormal),
-    )
-    .await
-    .ok()
+    tokio::time::timeout(limit, run_hidden_output(exe, args, ProcessPriority::Normal))
+        .await
+        .ok()
 }
 
 /// The disk a reading may fill: the one with the app's own folder, not a destination.

@@ -13,7 +13,13 @@ export type NewsItem = {
   christmas?: true;
 };
 
-export const NEWS_TITLE: Words = ["Novidades da 2.1.0", "What’s new in 2.1.0", "Novedades de la 2.1.0"];
+/** The version this screen talks about, which a release with only fixes leaves as it is. */
+export const NEWS_VERSION = "2.1.0";
+export const NEWS_TITLE: Words = [
+  `Novidades da ${NEWS_VERSION}`,
+  `What’s new in ${NEWS_VERSION}`,
+  `Novedades de la ${NEWS_VERSION}`,
+];
 /** Over the older items: whoever skipped 2.0.0 sees them for the first time. */
 export const NEWS_BEFORE: Words = ["Chegou na 2.0.0", "Arrived in 2.0.0", "Llegó en la 2.0.0"];
 

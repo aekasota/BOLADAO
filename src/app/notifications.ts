@@ -86,13 +86,14 @@ export interface AppVersions {
   first_run: boolean;
 }
 /**
- * The news screen is due after an upgrade, or when an earlier run of this version marked it as
- * pending and it was never opened. A new profile has nothing to compare and sees no news.
+ * The news screen is due after an upgrade, or when an earlier run marked it as pending and it was
+ * never opened. A new profile has nothing to compare and sees no news. `news` is the version the
+ * screen talks about: a release that only fixes things keeps the old one and does not reopen it.
  */
-export function newsDue(v: AppVersions, seen: string | null, pending: string | null) {
-  if (seen === v.current) return false;
-  if (pending === v.current) return true;
-  return !v.first_run && shouldShowNews(v.previous, v.current, seen);
+export function newsDue(v: AppVersions, seen: string | null, pending: string | null, news = v.current) {
+  if (seen === news) return false;
+  if (pending === news) return true;
+  return !v.first_run && shouldShowNews(v.previous, news, seen);
 }
 
 /** After this wait, active jobs or a phone session no longer hold the news back. */

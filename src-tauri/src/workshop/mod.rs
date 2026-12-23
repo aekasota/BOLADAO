@@ -47,7 +47,7 @@ pub async fn probe_duration_seconds(ffprobe_exe: &Path, input: &Path) -> Option<
         OsString::from("default=noprint_wrappers=1:nokey=1"),
         input.as_os_str().to_os_string(),
     ];
-    let (code, stdout, _) = run_hidden_output(ffprobe_exe, &args, ProcessPriority::BelowNormal)
+    let (code, stdout, _) = run_hidden_output(ffprobe_exe, &args, ProcessPriority::Normal)
         .await
         .ok()?;
     if code != 0 {
@@ -282,6 +282,23 @@ where
     .map(|v| v.0)
 }
 
+/// Video the processor encodes keeps every core for minutes, so it gives way to the other programs.
+/// Any other step (copying streams, sound, the GPU) is short work someone is waiting for: below
+/// normal, a busy processor holds a tenth of a second of it for half a minute. Game Mode's idle
+/// stays idle.
+fn step_priority(asked: ProcessPriority, args: &[OsString]) -> ProcessPriority {
+    let on_cpu = args.iter().any(|a| {
+        ["libx264", "libx265", "libsvtav1", "libvpx-vp9"]
+            .iter()
+            .any(|encoder| a == encoder)
+    });
+    if asked == ProcessPriority::BelowNormal && !on_cpu {
+        ProcessPriority::Normal
+    } else {
+        asked
+    }
+}
+
 pub(crate) async fn run_measured<F>(
     cwd: Option<&Path>,
     job_group: &JobGroup,
@@ -302,6 +319,7 @@ where
         OsString::from("pipe:1"),
     ];
     full_args.extend_from_slice(args_without_progress);
+    let priority = step_priority(priority, args_without_progress);
 
     let mut child =
         spawn_in_job(job_group, ffmpeg_exe, &full_args, priority, cwd).map_err(|e| {
@@ -418,6 +436,7 @@ async fn measure_loudnorm_first_pass(
         OsString::from("null"),
         OsString::from("-"),
     ];
+    let priority = step_priority(priority, &args);
     let child = spawn_in_job(job_group, ffmpeg_exe, &args, priority, None).map_err(|e| {
         tr!(
             "Falha ao medir o loudnorm: {e}",
@@ -1623,6 +1642,20 @@ fn find_sidecar_srt(video_path: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_video_encoded_by_the_processor_gives_way() {
+        let step = |asked, args: &[&str]| {
+            let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+            step_priority(asked, &args)
+        };
+        use ProcessPriority::{BelowNormal, Idle, Normal};
+        assert_eq!(step(BelowNormal, &["-c", "copy"]), Normal);
+        assert_eq!(step(BelowNormal, &["-c:v", "h264_nvenc"]), Normal);
+        assert_eq!(step(BelowNormal, &["-c:v", "libx264"]), BelowNormal);
+        assert_eq!(step(BelowNormal, &["-c:v", "libsvtav1"]), BelowNormal);
+        assert_eq!(step(Idle, &["-c", "copy"]), Idle);
+    }
 
     #[test]
     fn the_workshop_encoder_follows_the_single_policy() {
