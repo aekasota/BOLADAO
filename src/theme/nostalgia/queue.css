@@ -1,0 +1,448 @@
+/* Queue page: the white list of a folder window, with the copy bar in each row. The rows and the bar
+   have no class of their own, so the state is read from their inline style. */
+[data-theme="nostalgia"] {
+  --nos-power-sleep: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3CradialGradient id='a' cx='.3' cy='.22' r='.95'%3E%3Cstop offset='0' stop-color='%23ffe9a0'/%3E%3Cstop offset='.5' stop-color='%23f0b323'/%3E%3Cstop offset='1' stop-color='%23c47a00'/%3E%3C/radialGradient%3E%3Crect x='.5' y='.5' width='23' height='23' rx='4' fill='%23fff' stroke='%23a86a00'/%3E%3Crect x='2' y='2' width='20' height='20' rx='2.5' fill='url(%23a)'/%3E%3Cpath d='M8.2 7.6a6 6 0 1 0 7.6 0M12 5.2v6.6' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --nos-power-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3CradialGradient id='a' cx='.3' cy='.22' r='.95'%3E%3Cstop offset='0' stop-color='%23ffb59c'/%3E%3Cstop offset='.5' stop-color='%23e2492a'/%3E%3Cstop offset='1' stop-color='%23a81c05'/%3E%3C/radialGradient%3E%3Crect x='.5' y='.5' width='23' height='23' rx='4' fill='%23fff' stroke='%238f1a06'/%3E%3Crect x='2' y='2' width='20' height='20' rx='2.5' fill='url(%23a)'/%3E%3Cpath d='M8.2 7.6a6 6 0 1 0 7.6 0M12 5.2v6.6' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --nos-power-stay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3CradialGradient id='a' cx='.3' cy='.22' r='.95'%3E%3Cstop offset='0' stop-color='%23c2f0a8'/%3E%3Cstop offset='.5' stop-color='%234cab2c'/%3E%3Cstop offset='1' stop-color='%2323740f'/%3E%3C/radialGradient%3E%3Crect x='.5' y='.5' width='23' height='23' rx='4' fill='%23fff' stroke='%231f6a10'/%3E%3Crect x='2' y='2' width='20' height='20' rx='2.5' fill='url(%23a)'/%3E%3Cpath d='M7 12.5l3.5 3.5 6.5-7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  /* Rows ---------------------------------------------------------------------------------- */
+  [data-job-row-id] {
+    --warn: #b01f12;
+    border-color: var(--nos-field) !important;
+    background: #fff;
+    box-shadow: none;
+  }
+  [data-job-row-id]:not([data-selected]):hover {
+    background: #eef3fb;
+  }
+  /* A chosen job turns blue on its own line, edge to edge; what opens under it stays on white. */
+  [data-job-row-id] > div:first-child {
+    margin: -10px -14px;
+    padding: 10px 14px;
+  }
+  [data-job-row-id] > div:first-child:not(:last-child) {
+    margin-bottom: 2px;
+  }
+  [data-job-row-id][data-selected] {
+    border-color: #1d4a99 !important;
+  }
+  [data-job-row-id][data-selected] > div:first-child {
+    --text: #fff;
+    --text-2: #fff;
+    --text-3: #fff;
+    --accent-text: #fff;
+    color: #fff;
+    background: var(--nos-select);
+  }
+
+  /* The grip of the library (library.css), with some room around it to catch the mouse. One picture, not
+     a tile: at 150% a tile leaves a ghost of its next column. */
+  [data-job-row-id] > div:first-child > div:first-child {
+    width: 16px;
+    height: 24px;
+    padding: 0 4px;
+    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='24' stroke-width='2' stroke-dasharray='2'><path d='M2 1v23M6 1v23' stroke='%23fff'/><path d='M1 0v24M5 0v24' stroke='%238b8878'/></svg>") 0 0 / 8px 24px no-repeat content-box;
+  }
+  [data-job-row-id] > div:first-child > div:first-child[style*="grab"] {
+    cursor: move !important;
+  }
+  [data-job-row-id] > div:first-child > div:first-child > svg {
+    display: none;
+  }
+  [data-job-row-id][data-selected] > div:first-child > div:first-child {
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='24' stroke-width='2' stroke-dasharray='2'><path d='M2 1v23M6 1v23' stroke='%231d4a99'/><path d='M1 0v24M5 0v24' stroke='%23fff'/></svg>");
+  }
+
+  /* The signs are drawn on a 16 px grid: any other size blurs them on a screen at 100%. */
+  [data-job-row-id] > div:first-child .nos-glyph,
+  [data-natal-clear] > .op-panel:has(> .queue-stepper) .nos-glyph {
+    width: 16px;
+    height: 16px;
+  }
+  /* Cancel is the red cross; on the blue of a chosen line it turns white, with the other signs. */
+  [data-job-row-id] > div:first-child .ui-btn[data-variant="ghost"]:not([aria-expanded]) {
+    --nos-icon-color: inline;
+  }
+  /* Whole pixels, or each line of the list would round its text and buttons in its own way. */
+  [data-job-row-id] > div:first-child :is(small, div:has(> .queue-figures)) {
+    line-height: 16px;
+  }
+
+  /* Thumbnail: a picture gets the thin frame, a file icon stands alone. */
+  [data-job-row-id] [style*="56px"] {
+    border-color: transparent !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+  }
+  [data-job-row-id] [style*="56px"]:has(> img) {
+    border-color: var(--line) !important;
+    background: #fff !important;
+  }
+  [data-job-row-id] [style*="56px"] > div > svg {
+    width: 32px;
+    height: 32px;
+  }
+  /* The finished mark is a ticked box on the corner of the picture or of the file icon. */
+  [data-job-row-id] [style*="56px"] > span {
+    right: 4px !important;
+    bottom: -3px !important;
+    width: 13px !important;
+    height: 13px !important;
+    border: 1px solid #1c5180;
+    border-radius: 0 !important;
+    background: var(--nos-tick) center / 7px no-repeat, linear-gradient(135deg, #dcdcd7, #fff) !important;
+    box-shadow: 0 0 0 1px #fff !important;
+  }
+  [data-job-row-id] [style*="56px"]:has(> img) > span {
+    right: -3px !important;
+  }
+  [data-job-row-id] [style*="56px"] > span > svg {
+    display: none;
+  }
+
+  .queue-tag {
+    height: 18px;
+    padding: 0 6px;
+    border-color: var(--line);
+    border-radius: 3px;
+    background: transparent;
+  }
+  [data-job-row-id][data-selected] > div:first-child .queue-tag {
+    border-color: #fff;
+  }
+  /* The holes of a site logo stay white, and its color keeps apart from the blue. */
+  [data-job-row-id][data-selected] > div:first-child svg[fill]:not([fill="none"], [fill="var(--text)"]) {
+    border-radius: 2px;
+    background: #fff;
+    box-shadow: 0 0 0 1px #fff;
+  }
+  [data-job-row-id][data-selected] > div:first-child .ui-btn[data-variant="ghost"]:not(:hover, :active, [aria-expanded="true"]) {
+    --nos-icon-color: none;
+    color: #fff !important;
+  }
+  [data-job-row-id][data-selected] .ui-btn[data-variant="ghost"]:focus-visible {
+    outline-color: currentColor;
+  }
+
+  /* No size yet: the running blocks of any unknown wait (controls.css). Only a bar that moves leaves
+     its offset in the style, and a job that waits for its turn has the grab handle. */
+  [data-job-row-id]:not(:has(> div > [style*="touch-action"])) [style*="background-position"]:has(+ [style*="translateX(0%)"]) {
+    background: var(--nos-gaps) 0 0 / 50px 100% no-repeat, var(--nos-green) 0 0 / 48px 100% no-repeat !important;
+    background-position-x: round(calc((100% + 100px) * var(--nos-run) - 50px), 10px) !important;
+    animation: nos-run 3.6s linear infinite;
+  }
+  [data-job-row-id]:not(:has(> div > [style*="touch-action"])) [style*="background-position"] + [style*="translateX(0%)"] {
+    visibility: hidden;
+  }
+
+  /* Group titles: the ones of a folder shown in groups, bold over a line that fades out. */
+  .queue-group-title {
+    align-self: stretch;
+    height: 28px;
+    margin-top: 6px;
+    padding: 0 10px 3px;
+    border: 1px solid var(--nos-field);
+    border-radius: 0;
+    color: #000;
+    background: linear-gradient(90deg, #7ba2e7, #c6d3f7 55%, #fff) 10px calc(100% - 4px) / calc(100% - 20px) 1px no-repeat, #fff;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .queue-group-title > span {
+    color: #333;
+    font-weight: 400;
+  }
+
+  /* Playlists: the copy window, with the name on its title bar. */
+  [data-natal-clear] > .op-panel:has(> div > div > [style*="999px"]) {
+    position: relative;
+    padding: 38px 14px 12px !important;
+  }
+  [data-natal-clear] > .op-panel:has(> div > div > [style*="999px"]) > div:first-child > div:first-child {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 27px;
+    padding: 0 10px;
+    overflow: hidden;
+    color: #fff;
+    background: var(--nos-title);
+    font: 700 13px/26px var(--nos-title-font) !important;
+    text-shadow: 1px 1px var(--nos-title-shade);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-natal-clear] > .op-panel > div > div:has(> [style*="999px"]) {
+    margin-top: 0 !important;
+  }
+  [data-natal-clear] > .op-panel > div > div > small {
+    display: inline-block;
+    margin: 0 8px 4px 0;
+    font-size: var(--fs-sm);
+    line-height: 15px;
+  }
+
+  /* Transfers and "Schedule selection": the folding blocks of the side pane. */
+  [data-natal-clear] > .op-panel.ui-disclosure {
+    padding: 0;
+    border: 0;
+    border-radius: 4px 4px 0 0;
+    background: none;
+    box-shadow: none;
+  }
+  [data-natal-clear] > .op-panel.ui-disclosure > .ui-disclosure-summary {
+    min-height: 25px;
+    padding: 0 3px 0 10px;
+    border-radius: 4px 4px 0 0;
+    color: #215dc6;
+    background: linear-gradient(90deg, #fff 0, #fff 24%, #c6d3f7);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+  }
+  [data-natal-clear] > .op-panel.ui-disclosure > .ui-disclosure-summary:hover {
+    color: #2a6fe8;
+  }
+  [data-natal-clear] > .op-panel.ui-disclosure > .ui-disclosure-summary:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -2px;
+  }
+  [data-natal-clear] > .op-panel.ui-disclosure > .ui-disclosure-body {
+    padding: 12px;
+    border: 1px solid #fff;
+    border-top: 0;
+    background: #eff3ff;
+  }
+  [data-natal-clear] > .op-panel.ui-disclosure > .ui-disclosure-body > .st-line {
+    margin-top: 0;
+  }
+
+  /* Plus and minus are a pair of plain signs. */
+  .queue-stepper {
+    --nos-icon-color: none;
+  }
+  .queue-stepper > span {
+    color: #000;
+    font-size: var(--fs-sm);
+  }
+
+  /* Failures of the page: the yellow bar the browser showed under its toolbar. Only this page has the
+     attribute on a plain box. */
+  [data-natal-clear]:not([class]) > .op-panel[role="alert"] {
+    padding: 6px 8px 6px 32px !important;
+    border-color: var(--line);
+    color: #000;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3ClinearGradient id='a' x1='.25' y1='0' x2='.75' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbc2'/%3E%3Cstop offset='.45' stop-color='%23ffe23c'/%3E%3Cstop offset='1' stop-color='%23f2a900'/%3E%3C/linearGradient%3E%3Cpath d='M16 3.5c1 0 1.8.5 2.3 1.4l11 20.6c1 1.9-.2 3.8-2.3 3.8H5c-2.1 0-3.3-1.9-2.3-3.8l11-20.6c.5-.9 1.3-1.4 2.3-1.4z' fill='url(%23a)' stroke='%238f6a00' stroke-width='1.5'/%3E%3Cpath d='M14 11h4l-.8 9h-2.4z'/%3E%3Ccircle cx='16' cy='23.8' r='2'/%3E%3C/svg%3E") 9px center / 16px no-repeat, #ffffe1;
+    box-shadow: none;
+  }
+  [data-natal-clear]:not([class]) > .op-panel[role="alert"] > span {
+    flex: 1 1 240px;
+  }
+
+  /* Empty: a message box, with its icon before the text. */
+  [data-natal-clear] > .op-panel[style*="center"][style*="56px"] {
+    padding: 36px 24px !important;
+    gap: 18px !important;
+  }
+  [data-natal-clear] > .op-panel[style*="center"][style*="56px"] > div {
+    min-height: 32px;
+    padding-left: 44px;
+    color: #000 !important;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3CradialGradient id='a' cx='.36' cy='.28' r='.85'%3E%3Cstop offset='.35' stop-color='%23fff'/%3E%3Cstop offset='.8' stop-color='%23dbe5f8'/%3E%3Cstop offset='1' stop-color='%23a9bde4'/%3E%3C/radialGradient%3E%3Cpath d='M16 1.5c8 0 14.5 5.6 14.5 12.7 0 5.3-3.6 9.8-8.8 11.7l1.3 5-6.8-4.1c-8 0-14.7-5.5-14.7-12.6S8 1.5 16 1.5z' fill='url(%23a)' stroke='%237488b4'/%3E%3Ccircle cx='16' cy='7.7' r='2.2' fill='%231744c0'/%3E%3Cpath d='M12.3 11.8h5.5v8.3h2V22h-7.5v-1.9h2v-6.4h-2z' fill='%231744c0'/%3E%3C/svg%3E") 0 center / 32px no-repeat;
+    font-size: var(--fs-md) !important;
+    line-height: 32px;
+  }
+
+  /* Details of a job ---------------------------------------------------------------------- */
+  [data-job-row-id] > .st-line:empty {
+    display: none;
+  }
+  .queue-details {
+    margin-top: 0;
+    border-top-color: #d0d0bf;
+  }
+  .queue-error,
+  .retained-original {
+    padding: 8px 8px 8px 10px;
+    border-color: var(--line);
+    border-radius: 0;
+    background: #ffffe1;
+  }
+  .queue-error-text > svg {
+    width: 20px;
+    height: 20px;
+    margin-top: -2px;
+  }
+  .queue-error-text span {
+    margin-top: 0;
+    color: #000;
+  }
+  /* The command window of the time. */
+  .queue-log {
+    padding: 6px 8px;
+    border: 1px solid var(--nos-field);
+    border-radius: 0;
+    color: #c0c0c0;
+    background: #000;
+    font: 12px/15px "Lucida Console", "DejaVu Sans Mono", Menlo, monospace;
+  }
+  .queue-log::selection {
+    color: #000;
+    background: #c0c0c0;
+  }
+
+  /* Right-click menu: the white one of the notification area (tray.css), with what a double click does
+     in bold and a line before the item that removes. */
+  .op-panel.queue-menu {
+    min-width: 188px;
+    padding: 2px;
+    border: 1px solid #aca899;
+    border-radius: 0;
+    gap: 0;
+    overflow: visible;
+    background: #fff;
+    box-shadow: 4px 4px 4px rgba(0, 0, 0, 0.32);
+  }
+  .queue-menu .queue-menu-item {
+    height: 24px;
+    padding: 0 20px;
+    border-radius: 0;
+    color: #000;
+    font-size: 11px;
+    cursor: default;
+  }
+  .queue-menu .queue-menu-item[data-highlighted] {
+    outline: 0;
+    color: #fff;
+    background: var(--nos-select);
+  }
+  .queue-menu .queue-menu-item:first-child:nth-last-child(4) {
+    font-weight: 700;
+  }
+  .queue-menu .queue-menu-item:last-child {
+    position: relative;
+    margin-top: 7px;
+  }
+  .queue-menu .queue-menu-item:last-child::before {
+    content: "";
+    position: absolute;
+    inset: -4px 1px auto;
+    height: 1px;
+    background: #aca899;
+  }
+
+  /* Reordering: the dragged line follows the pointer, see-through, and the mark shows where it lands. */
+  .queue-held-tag {
+    height: 20px;
+    padding: 0 8px;
+    border: 1px dotted #ffd29a;
+    border-radius: 0;
+    color: #fff;
+    background: rgba(49, 106, 197, 0.88);
+    font-size: var(--fs-sm);
+    line-height: 18px;
+  }
+  .queue-held-line {
+    background: #000;
+    border-radius: 0;
+    box-shadow: 0 0 0 1px #fff;
+  }
+  .queue-held-line::before,
+  .queue-held-line::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    width: 6px;
+    height: 10px;
+    background: #000;
+  }
+  .queue-held-line::before {
+    left: 0;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .queue-held-line::after {
+    right: 0;
+    clip-path: polygon(100% 0, 0 50%, 100% 100%);
+  }
+
+  /* Schedule: the days are ticked one by one, as in the task scheduler. */
+  .st-modal.tools .tools-list .weekdays button[aria-pressed] {
+    gap: 5px;
+    height: 20px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    color: #000;
+    background: none;
+    box-shadow: none;
+    justify-content: flex-start;
+  }
+  .st-modal.tools .tools-list .weekdays button[aria-pressed]::before {
+    content: "";
+    flex: none;
+    width: 13px;
+    height: 13px;
+    border: 1px solid #1c5180;
+    background: var(--nos-box);
+  }
+  .st-modal.tools .tools-list .weekdays button[aria-pressed]:hover::before {
+    box-shadow: var(--nos-box-hot);
+  }
+  .st-modal.tools .tools-list .weekdays button[aria-pressed="true"]::before {
+    background: var(--nos-tick) center / 7px no-repeat, var(--nos-box);
+  }
+  .st-modal.tools .tools-list .weekdays button[aria-pressed]:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: 1px;
+  }
+
+  /* When finished: the big buttons of the screen that turned the computer off. */
+  .st-modal.tools .tools-list > .ui-disclosure > .ui-disclosure-body > .st-line > button[aria-pressed] {
+    gap: 7px;
+    height: 34px;
+    padding: 0 12px 0 6px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: #000;
+    background: none;
+    box-shadow: none;
+  }
+  .st-modal.tools .tools-list > .ui-disclosure > .ui-disclosure-body > .st-line > button[aria-pressed]::before {
+    content: "";
+    flex: none;
+    width: 24px;
+    height: 24px;
+    background: var(--nos-power-sleep) center / contain no-repeat;
+  }
+  .st-modal.tools .tools-list > .ui-disclosure > .ui-disclosure-body > .st-line > button[aria-pressed]:nth-child(2)::before {
+    background-image: var(--nos-power-off);
+  }
+  .st-modal.tools .tools-list > .ui-disclosure > .ui-disclosure-body > .st-line > button[aria-pressed]:nth-child(3)::before {
+    background-image: var(--nos-power-stay);
+  }
+  .st-modal.tools .tools-list > .ui-disclosure > .ui-disclosure-body > .st-line > button[aria-pressed]:hover:not(:disabled) {
+    border-color: #cecec3;
+    background: linear-gradient(#fff, #f4f3ec 60%, #e6e3d5);
+  }
+  .st-modal.tools .tools-list > .ui-disclosure > .ui-disclosure-body > .st-line > button[aria-pressed="true"]:not(:disabled) {
+    border-color: var(--nos-select);
+    background: #c1d2ee;
+  }
+  .st-modal.tools .tools-list > .ui-disclosure > .ui-disclosure-body > .st-line > button[aria-pressed]:disabled {
+    color: #7d7b6e;
+    opacity: 1;
+  }
+  .st-modal.tools .tools-list > .ui-disclosure > .ui-disclosure-body > .st-line > button[aria-pressed]:disabled::before {
+    filter: grayscale(1);
+    opacity: 0.55;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-job-row-id] [style*="22.6px"] {
+      animation: none !important;
+    }
+  }
+  &[data-reduce-motion="true"] [data-job-row-id] [style*="22.6px"] {
+    animation: none !important;
+  }
+}

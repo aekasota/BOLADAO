@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus } from "../../ui/icons";
 import type { DownloadSpec, Preset } from "../../lib/ipc";
 import { useT } from "../../i18n";
 import { Button, Chip, Popover, Tooltip } from "../../ui/Primitives";
@@ -50,7 +50,7 @@ export const PresetRow = React.memo(function PresetRow({ presets, spec, onApply,
           </Chip>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Content sideOffset={6} className="op-panel dl-preset-pop">
+          <Popover.Content sideOffset={6} collisionPadding={8} className="op-panel dl-preset-pop">
             <label className="dl-preset-pop-title" htmlFor="dl-preset-name">
               {t.download.savePresetTitle}
             </label>

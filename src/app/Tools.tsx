@@ -24,7 +24,7 @@ import {
   ArrowLeft,
   Star,
   Archive,
-} from "lucide-react";
+} from "../ui/icons";
 import * as Dialog from "@radix-ui/react-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -46,7 +46,7 @@ import { Button, Chip, Disclosure, Toggle, Tooltip, TooltipKey } from "../ui/Pri
 import { chord, conflict, defaults, fixedCommand, ids, keyLabel, useShortcuts } from "./shortcuts";
 import { PLATFORM } from "../lib/platform";
 import { openPhonePanel } from "./phonePanel";
-import { NEWS_2_0_0, NEWS_TITLE, NewsAction } from "./news";
+import { NEWS_2_0_0, NEWS_2_1_0, NEWS_BEFORE, NEWS_TITLE, NewsAction, NewsItem } from "./news";
 import { christmasAvailable } from "../theme/natal/availability";
 import "./tools.css";
 
@@ -227,7 +227,7 @@ export function Backup() {
               : w("Movimento normal", "Normal motion", "Movimiento normal")}
           </span>
           <span>
-            <small>{w("Substituir também restaura idioma, downloads simultâneos, cache e faixas de banda, se disponíveis.","Replace also restores language, simultaneous downloads, cache and bandwidth periods when included.","Reemplazar también restaura idioma, descargas simultáneas, caché y franjas de ancho de banda si están disponibles.")}</small>
+            <small>{w("Substituir também restaura idioma, downloads simultâneos, cache e faixas de banda, se disponíveis.","Replace also restores language, simultaneous downloads, cache and bandwidth periods when included.","Reemplazar también restaura idioma, descargas simultáneas, caché y franjas de ancho de banda si están disponibles.")}</small>{" "}
             {review.names.length} presets · {review.repeated} {w("repetidos", "duplicates", "repetidos")}
           </span>
           <Disclosure className="backup-diff" summary={<>{w("Conferir mudanças","Review changes","Revisar cambios")} · {review.changes.length}</>}>
@@ -446,7 +446,7 @@ export function Tools({ update }: { update?: string }) {
     backup: w("Backup e favoritos", "Backup and favorites", "Copia y favoritos"),
     news: w(...NEWS_TITLE),
   };
-  const themes = ["sangue", "papel", "acido", "cobalto", "breu"] as const;
+  const themes = ["sangue", "papel", "acido", "cobalto", "breu", "nostalgia"] as const;
   const aliases: Record<string, string> = {
     studio: "converter convertir convert audio video arquivos cortar recortar archivo files",
     sources: "seguir playlist acompanhar canal channel follow inscrições",
@@ -618,6 +618,17 @@ export function Tools({ update }: { update?: string }) {
     const c = commands.find((cmd) => cmd.id === run.command);
     if (c) void execute(c);
   };
+  const newsRow = (item: NewsItem) => (
+    <div className="news-item" key={item.id}>
+      <div>
+        <b>{w(...item.title)}</b>
+        <p>{w(...item.body)}</p>
+      </div>
+      <Button size="sm" variant="secondary" onClick={() => runNews(item.run)}>
+        {w(...item.action)}
+      </Button>
+    </div>
+  );
   useEffect(() => {
     const openView = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
@@ -809,17 +820,9 @@ export function Tools({ update }: { update?: string }) {
               {view === "backup" && <Backup />}
               {view === "news" && (
                 <div className="tools-row news-list">
-                  {NEWS_2_0_0.filter((item) => !item.christmas || christmasAvailable(new Date())).map((item) => (
-                    <div className="news-item" key={item.id}>
-                      <div>
-                        <b>{w(...item.title)}</b>
-                        <p>{w(...item.body)}</p>
-                      </div>
-                      <Button size="sm" variant="secondary" onClick={() => runNews(item.run)}>
-                        {w(...item.action)}
-                      </Button>
-                    </div>
-                  ))}
+                  {NEWS_2_1_0.map(newsRow)}
+                  <h3 className="news-before">{w(...NEWS_BEFORE)}</h3>
+                  {NEWS_2_0_0.filter((item) => !item.christmas || christmasAvailable(new Date())).map(newsRow)}
                   <p>
                     {keyLabel(keys.menu, PLATFORM)} · {screens.menu}
                   </p>

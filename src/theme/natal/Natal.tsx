@@ -204,6 +204,8 @@ function World({ still, paused, away, leaving }: Mode & { leaving: boolean }) {
     // Bulbs fully behind the header's pills or dock: not drawn (read with the layout).
     let bulbHidden = new Uint8Array(0);
     let hole: { cx: number; cy: number } | null = null;
+    // How much lower the string hangs: 0, or under the tab strip of Nostalgia (see readLayout).
+    let drop = 0;
     let phase: Phase = "rest";
     // The last mode from React (still, paused, away).
     let mode: Mode = { still: false, paused: false, away: false };
@@ -295,7 +297,7 @@ function World({ still, paused, away, leaving }: Mode & { leaving: boolean }) {
     const makeWires = () => {
       wiresDirty = false;
       const top = hole ? Math.max(hole.cy, 0) : 0;
-      wiresHeight = Math.ceil(Math.max(32, top + 8));
+      wiresHeight = Math.ceil(Math.max(32 + drop, top + 8));
       const c = wires ?? document.createElement("canvas");
       c.width = Math.max(1, Math.ceil(snow.width * scale));
       c.height = Math.max(1, Math.ceil(wiresHeight * scale));
@@ -310,11 +312,11 @@ function World({ still, paused, away, leaving }: Mode & { leaving: boolean }) {
       w.lineCap = "round";
       w.beginPath();
       for (const s of lights.spans) {
-        w.moveTo(s.x0, ANCHOR_Y);
-        w.quadraticCurveTo((s.x0 + s.x1) / 2, s.cy, s.x1, ANCHOR_Y);
+        w.moveTo(s.x0, lights.y);
+        w.quadraticCurveTo((s.x0 + s.x1) / 2, s.cy, s.x1, lights.y);
       }
       if (hole) {
-        w.moveTo(hole.cx, ANCHOR_Y);
+        w.moveTo(hole.cx, lights.y);
         w.lineTo(hole.cx, hole.cy - 4.8);
       }
       w.stroke();
@@ -339,6 +341,15 @@ function World({ still, paused, away, leaving }: Mode & { leaving: boolean }) {
         left = left === null ? r.left : Math.min(left, r.left);
         right = right === null ? r.right : Math.max(right, r.right);
       }
+      // Nostalgia's title bar and tab strip are opaque: the string is tied under them, half a pixel
+      // below the edge, and the logo has no hole for a bulb.
+      const bar = document.documentElement.dataset.theme === "nostalgia" ? document.querySelector(".notch-header-shell") : null;
+      const nextDrop = bar ? bar.getBoundingClientRect().bottom + 0.5 - ANCHOR_Y : 0;
+      if (Math.abs(nextDrop - drop) > 0.5 || (drop && !nextDrop)) {
+        drop = nextDrop;
+        lights = garland(W, drop);
+        wiresDirty = true;
+      }
       const covers: DOMRect[] = [];
       for (const sel of OCCLUDERS) {
         const r = document.querySelector(sel)?.getBoundingClientRect();
@@ -353,7 +364,7 @@ function World({ still, paused, away, leaving }: Mode & { leaving: boolean }) {
           ? 1
           : 0;
       });
-      const badge = document.querySelector(".brand-hole-badge");
+      const badge = bar ? null : document.querySelector(".brand-hole-badge");
       const b = badge?.getBoundingClientRect();
       const nextHole = b && b.width > 0 ? { cx: b.left + b.width / 2, cy: b.top + b.height / 2 } : null;
       if (!hole !== !nextHole || (hole && nextHole && (Math.abs(hole.cx - nextHole.cx) > 0.5 || Math.abs(hole.cy - nextHole.cy) > 0.5))) {
@@ -401,7 +412,7 @@ function World({ still, paused, away, leaving }: Mode & { leaving: boolean }) {
       snow.width = width;
       snow.height = height;
       snow.flakes = resizeFlakes(snow.flakes, width, height, rand, silent);
-      lights = garland(width);
+      lights = garland(width, drop);
       wiresDirty = true;
       groundDirty = true;
       sized = width > 0;
@@ -830,7 +841,11 @@ function World({ still, paused, away, leaving }: Mode & { leaving: boolean }) {
     // Events --------------------------------------------------------------------------------------
 
     readColors();
-    const themes = new MutationObserver(readColors);
+    const themes = new MutationObserver(() => {
+      readColors();
+      // The header changes with the theme, and the string hangs from it.
+      relayout("resume");
+    });
     themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     // Resizes are handled where layout is already done, not inside a frame.
     const sizes = new ResizeObserver(() => {

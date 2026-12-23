@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Smartphone } from "lucide-react";
+import { Smartphone } from "../ui/icons";
 import { useLang } from "../i18n";
 import type { PhoneSession } from "../lib/ipc";
 import { useMobile } from "../stores/mobileStore";

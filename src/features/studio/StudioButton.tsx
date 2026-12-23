@@ -1,4 +1,4 @@
-import { FolderOpen } from "lucide-react";
+import { FolderOpen } from "../../ui/icons";
 import { Button } from "../../ui/Primitives";
 import { useWords } from "../../i18n/words";
 import { launchStudio } from "./launch";

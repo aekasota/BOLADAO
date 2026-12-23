@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import "./controls.css";
 
 type Props = {
@@ -28,8 +29,9 @@ export function Progress({ value, label, height, paused, className }: Props) {
       style={height ? { height } : undefined}
     >
       <div className="ui-progress-fill" />
-      {/* The empty part slides over the fill by transform, never by width (no layout per frame) */}
-      {known && <div className="ui-progress-rest" style={{ transform: "translateX(" + pct.toFixed(1) + "%)" }} />}
+      {/* The empty part slides over the fill by transform, never by width (no layout per frame).
+          --p is for the Nostalgia theme, which shows whole blocks only. */}
+      {known && <div className="ui-progress-rest" style={{ "--p": pct.toFixed(1) + "%", transform: "translateX(" + pct.toFixed(1) + "%)" } as CSSProperties} />}
     </div>
   );
 }

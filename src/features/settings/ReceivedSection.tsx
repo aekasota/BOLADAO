@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Smartphone } from "lucide-react";
+import { Smartphone } from "../../ui/icons";
 import { ReceiveSettings } from "../../app/ReceiveRequests";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { connectedPhones, useMobile } from "../../stores/mobileStore";

@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { ChevronDown, FolderOpen, Smartphone, X } from "lucide-react";
+import { ChevronDown, FolderOpen, Smartphone, X } from "../../ui/icons";
 import { Button, StableLabel } from "../../ui/Primitives";
 import { isTauriRuntime } from "../../lib/ipc";
 import { useAppStore } from "../../stores/appStore";

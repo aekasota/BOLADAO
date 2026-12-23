@@ -323,6 +323,7 @@ export const en: Messages = {
         acido: "Ácido",
         cobalto: "Cobalto",
         breu: "Breu",
+        nostalgia: "Nostalgia",
       },
       intensity: "Op-Art background intensity",
       density: "Topographic stripe density",

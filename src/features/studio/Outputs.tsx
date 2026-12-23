@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronRight, FolderOpen } from "lucide-react";
+import { ChevronRight, FolderOpen } from "../../ui/icons";
 import { Tooltip } from "../../ui/Primitives";
 import { Windowed } from "../../ui/Windowed";
 import { useWords } from "../../i18n/words";

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Film, GripVertical, Music } from "lucide-react";
+import { Film, GripVertical, Music } from "../../ui/icons";
 import { api, type LibraryEntry } from "../../lib/ipc";
 import { formatBytes } from "../../lib/format";
 import { formatDecimal, useT } from "../../i18n";

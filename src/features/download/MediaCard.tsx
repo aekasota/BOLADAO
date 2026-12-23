@@ -1,5 +1,5 @@
 import React from "react";
-import { Film, Music } from "lucide-react";
+import { Film, Music } from "../../ui/icons";
 import type { MediaMode, ProbeResult } from "../../lib/ipc";
 import { formatBytes, formatDuration } from "../../lib/format";
 import { formatDate, useT } from "../../i18n";

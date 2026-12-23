@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Gamepad2, Gauge, HardDrive } from "lucide-react";
+import { Gamepad2, Gauge, HardDrive } from "../ui/icons";
 import { api, BandwidthProfile } from "../lib/ipc";
 import {
   bpsToLogSlider,

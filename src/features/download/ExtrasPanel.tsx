@@ -1,5 +1,5 @@
 import React from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "../../ui/icons";
 import type { Delivery, DownloadSpec, ProbeResult, SponsorBlockAction, SubtitleMode } from "../../lib/ipc";
 import { useT } from "../../i18n";
 import { Button, Chip, Slider, TimeField, Toggle } from "../../ui/Primitives";

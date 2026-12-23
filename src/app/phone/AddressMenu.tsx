@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Check, ChevronDown, Network } from "lucide-react";
+import { Check, ChevronDown, Network } from "../../ui/icons";
 import { Popover } from "../../ui/Primitives";
 import { Tooltip } from "../../ui/Tooltip";
 

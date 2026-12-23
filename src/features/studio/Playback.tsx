@@ -5,6 +5,7 @@ import { Asset, studioError } from "./model";
 import { useWords } from "../../i18n/words";
 import { Button } from "../../ui/Primitives";
 import { api } from "../../lib/ipc";
+import { PLATFORM } from "../../lib/platform";
 import { applyResume, renewOnce, resumePoint, type LeaseState, type ResumePoint } from "../../ui/mediaLease";
 
 /**
@@ -40,12 +41,12 @@ export function Playback({
   const [problem, setProblem] = useState("");
   const resume = useRef<ResumePoint | null>(null);
   const live = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    live.current = true;
+    return () => {
       live.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   /** A new authorization for the file after it expired (2 h without use); null when it is not that. */
   async function renew(): Promise<string | null> {
@@ -110,6 +111,8 @@ export function Playback({
           mediaRef={mediaRef}
           audioOnly={!asset.video}
           silent={!asset.audio.length}
+          // Lets the visualizer read the sound: `serve_media` allows the app's own page.
+          crossOrigin={PLATFORM === "windows" ? "anonymous" : undefined}
           onError={() => {
             if (isProxy) return setState("failed");
             // Maybe the authorization expired: renew once and carry on where it stopped, silently.

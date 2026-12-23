@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { AlertCircle, FolderOpen, X } from "lucide-react";
+import { AlertCircle, FolderOpen, X } from "../ui/icons";
 import { api } from "../lib/ipc";
 import { forPlatform } from "../lib/platform";
 import { useWords } from "../i18n/words";

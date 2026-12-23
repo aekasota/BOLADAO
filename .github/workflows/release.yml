@@ -43,6 +43,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       commit: ${{ steps.commit.outputs.sha }}
+      macos: ${{ steps.macos.outputs.attached }}
     steps:
       - name: Signing key is required
         env:
@@ -66,6 +67,17 @@ jobs:
       - name: Commit of the tag
         id: commit
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # GitHub can go hours without a free macOS runner. A release that already came with the three
+      # macOS files, built by the same recipe and signed with the same key, does not wait for one.
+      - name: Did the macOS files come with the release?
+        id: macos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          count="$(gh release view "$TAG" --json assets --jq '[.assets[] | select(.state == "uploaded") | .name | select(. == "Boladao-macos.dmg" or . == "Boladao-macos.app.tar.gz" or . == "latest-macos.json")] | length')"
+          if [ "$count" = 3 ]; then echo "attached=true" >> "$GITHUB_OUTPUT"; fi
 
   linux-packages:
     needs: check
@@ -133,6 +145,7 @@ jobs:
 
   macos-package:
     needs: check
+    if: needs.check.outputs.macos != 'true'
     uses: ./.github/workflows/macos-package.yml
     with:
       ref: ${{ needs.check.outputs.commit }}

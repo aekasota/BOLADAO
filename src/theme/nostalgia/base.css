@@ -1,0 +1,70 @@
+/* Type, shapes and the shared colours of the theme. The paints of buttons are in controls.css,
+   those of windows and title bars in windows.css. */
+/* Fields cut what hangs below the line at the descent of the font, and Tahoma's is a pixel short. */
+@font-face {
+  font-family: "Nostalgia Field";
+  src: local("Tahoma");
+  descent-override: 25%;
+}
+
+[data-theme="nostalgia"] {
+  --font-sans: Tahoma, "MS Sans Serif", Verdana, "DejaVu Sans", sans-serif;
+  --font-mono: Tahoma, "MS Sans Serif", Verdana, "DejaVu Sans", sans-serif;
+  --nos-title-font: "Trebuchet MS", Tahoma, Verdana, sans-serif;
+  --fw-body: 400;
+  --fw-medium: 400;
+  --fw-action: 400;
+  --fw-strong: 700;
+  --fw-title: 700;
+  --fw-display: 700;
+  --stretch-action: 100%;
+  --stretch-title: 100%;
+  --stretch-display: 100%;
+  --fs-2xs: 10px;
+  --fs-xs: 11px;
+  --fs-sm: 11px;
+  --fs-md: 12px;
+  --fs-base: 12px;
+  --fs-lg: 14px;
+  --fs-xl: 16px;
+  --fs-2xl: 19px;
+  --fs-title: 13px;
+  --radius-panel: 0px;
+  --radius-input: 0px;
+  --radius-pill: 3px;
+  --field-r-sm: 0px;
+  --control-r: 3px;
+  --menu-row-r: 0px;
+  --field-line: #7F9DB9;
+  --track: #77756A;
+
+  /* Paints */
+  --nos-face: #ECE9D8;
+  --nos-blue: #0054E3;
+  --nos-select: #316AC5;
+  --nos-field: #7F9DB9;
+
+  .nos-wallpaper {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+  .nos-icon * {
+    vector-effect: none;
+  }
+}
+
+/* Black until the start-up screen takes over; it ends by itself if that never comes. */
+[data-nos-opening]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  background: #000;
+  animation: nos-opening 2s step-end forwards;
+}
+@keyframes nos-opening {
+  to {
+    visibility: hidden;
+  }
+}

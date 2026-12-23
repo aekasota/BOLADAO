@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle } from "../ui/icons";
 import { useSettingsStore } from "../stores/settingsStore";
 import { PathPreview } from "../ui/Primitives";
 import { useLang } from "../i18n";

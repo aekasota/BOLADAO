@@ -1,6 +1,6 @@
 # Conectar celular
 
-O Boladão conversa com o celular pela rede local. O computador e o celular só precisam se enxergar na mesma rede: o computador pode estar no cabo e o celular no Wi-Fi. A página e os arquivos prontos funcionam mesmo sem internet; para baixar algo novo, o computador precisa alcançar a plataforma de origem.
+O Boladão também funciona pelo celular: você baixa por ele e passa arquivos entre ele e o computador, no navegador, sem instalar nada. Os dois só precisam estar na mesma rede: o computador pode estar no cabo e o celular no Wi-Fi. A página e os arquivos prontos funcionam mesmo sem internet; para baixar algo novo, o computador precisa alcançar a plataforma de origem.
 
 ## Conectar
 
@@ -142,7 +142,7 @@ O recurso opcional `local-preview` usa um perfil `Boladao-Preview` separado e de
 ## Roteiro em aparelhos físicos
 
 - No Safari do iOS e no Chrome ou Firefox do Android: QR Code, código de acesso, recarga, tela bloqueada, volta da rede, rotação e teclado. A página não pode transbordar na largura.
-- Os cinco temas e os três idiomas: contraste, nome longo, acentos e redução de movimento.
+- Os seis temas e os três idiomas: contraste, nome longo, acentos e redução de movimento.
 - Um link de áudio e outro de vídeo: pausar, retomar, cancelar e comparar o arquivo recebido com o resultado no computador.
 - Direto na fila: com o padrão, um link pedido longe do computador aparece como **Na fila** na hora, sem *Aguardando aprovação no computador*. Pedir de novo o mesmo link enquanto o primeiro ainda está na fila mostra *Já estava baixado ou na fila*; depois que ele termina, um pedido novo baixa de novo para o celular, porque o que vai só para o celular não fica na Biblioteca. Com a cópia no computador ligada, o mesmo link pedido de novo vai direto para **Recebidos** como *Enviado da Biblioteca do computador*. Com destino **Computador**, um lote com itens repetidos entra na fila e diz quantos ficaram de fora.
 - Com **Pedir aprovação no computador**, um pedido agendado ou com cópia no computador mostra *Requer aprovação no computador*, espera na conversa e responde a **Aceitar** e **Recusar**. Um link simples continua entrando direto.

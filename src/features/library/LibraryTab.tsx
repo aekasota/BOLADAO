@@ -5,7 +5,7 @@ import { Windowed } from "../../ui/Windowed";
 import { useWords } from "../../i18n/words";
 import { openPhonePanel } from "../../app/phonePanel";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Search } from "../../ui/icons";
 import { api, LibraryEntry, MediaMode, safeListen } from "../../lib/ipc";
 import { useAppStore } from "../../stores/appStore";
 import { Button, Segmented, StableLabel } from "../../ui/Primitives";

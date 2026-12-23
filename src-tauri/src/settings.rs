@@ -21,6 +21,7 @@ pub enum ThemeId {
     Acido,
     Cobalto,
     Breu,
+    Nostalgia,
 }
 
 impl Default for ThemeId {
@@ -38,6 +39,7 @@ impl ThemeId {
             Self::Acido => [0x0D, 0x0E, 0x0B],
             Self::Cobalto => [0x0B, 0x0D, 0x16],
             Self::Breu => [0x00, 0x00, 0x00],
+            Self::Nostalgia => [0xEC, 0xE9, 0xD8],
         }
     }
 }
@@ -47,9 +49,38 @@ pub fn saved_theme() -> Option<ThemeId> {
     #[derive(Deserialize)]
     struct Theme {
         theme: ThemeId,
+        #[serde(default)]
+        nostalgia: bool,
     }
     let raw = fs::read(settings_path()).ok()?;
-    serde_json::from_slice::<Theme>(&raw).ok().map(|t| t.theme)
+    let saved = serde_json::from_slice::<Theme>(&raw).ok()?;
+    Some(if saved.nostalgia {
+        ThemeId::Nostalgia
+    } else {
+        saved.theme
+    })
+}
+
+/// Versions without the Nostalgia theme reset the whole file when they meet a theme they do not
+/// know. On disk it is Papel plus a mark those versions ignore.
+const NOSTALGIA_MARK: &str = "nostalgia";
+
+fn to_disk(settings: &AppSettings) -> serde_json::Result<Vec<u8>> {
+    let mut json = serde_json::to_value(settings)?;
+    if settings.theme == ThemeId::Nostalgia {
+        json["theme"] = serde_json::to_value(ThemeId::Papel)?;
+        json[NOSTALGIA_MARK] = true.into();
+    }
+    serde_json::to_vec_pretty(&json)
+}
+
+fn from_disk(raw: &[u8]) -> serde_json::Result<AppSettings> {
+    let mut parsed = serde_json::from_slice::<AppSettings>(raw)?;
+    let json = serde_json::from_slice::<serde_json::Value>(raw)?;
+    if json[NOSTALGIA_MARK] == serde_json::Value::Bool(true) {
+        parsed.theme = ThemeId::Nostalgia;
+    }
+    Ok(parsed)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -257,7 +288,7 @@ fn read_or_preserve(path: &Path) -> std::io::Result<Option<AppSettings>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e),
     };
-    if let Ok(mut parsed) = serde_json::from_slice::<AppSettings>(&raw) {
+    if let Ok(mut parsed) = from_disk(&raw) {
         parsed.global_concurrency = parsed.global_concurrency.clamp(1, 6);
         return Ok(Some(parsed));
     }
@@ -329,7 +360,7 @@ pub fn save_settings_to_disk(settings: &AppSettings) -> Result<(), String> {
 fn write_settings_file(path: &Path, settings: &AppSettings) -> Result<(), String> {
     use std::io::Write;
     let tmp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
-    let json = serde_json::to_vec_pretty(settings).map_err(|e| e.to_string())?;
+    let json = to_disk(settings).map_err(|e| e.to_string())?;
     let mut file = fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
     let result = file.write_all(&json).and_then(|_| file.sync_all());
     drop(file);
@@ -359,6 +390,28 @@ mod save_tests {
             .flatten()
             .any(|e| fs::read(e.path()).unwrap() == [255, 0, 2]));
         assert!(read_or_preserve(dir.path()).is_err());
+    }
+
+    #[test]
+    fn nostalgia_is_saved_so_that_versions_without_it_keep_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let cfg = AppSettings {
+            theme: ThemeId::Nostalgia,
+            global_concurrency: 5,
+            ..AppSettings::default()
+        };
+        write_settings_file(&path, &cfg).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(json["theme"], "papel");
+        let back = read_or_preserve(&path).unwrap().unwrap();
+        assert_eq!(back.theme, ThemeId::Nostalgia);
+        assert_eq!(back.global_concurrency, 5);
+
+        // Another theme chosen later leaves no mark behind.
+        write_settings_file(&path, &AppSettings::default()).unwrap();
+        let back = read_or_preserve(&path).unwrap().unwrap();
+        assert_eq!(back.theme, ThemeId::Sangue);
     }
 
     #[test]
@@ -394,6 +447,7 @@ mod save_tests {
             (ThemeId::Acido, "0D0E0B"),
             (ThemeId::Cobalto, "0B0D16"),
             (ThemeId::Breu, "000000"),
+            (ThemeId::Nostalgia, "ECE9D8"),
         ] {
             let [r, g, b] = theme.background();
             assert_eq!(format!("{r:02X}{g:02X}{b:02X}"), hex, "{theme:?}");
@@ -569,8 +623,8 @@ mod wcag_tests {
         warn: &'static str,
     }
 
-    /// Verifies that ALL text/background pairs across ALL 5 themes
-    /// (`Sangue`, `Papel`, `Ácido`, `Cobalto`, `Breu`) achieve WCAG AA contrast >= 4.5:1.
+    /// Verifies that ALL text/background pairs across ALL 6 themes
+    /// (`Sangue`, `Papel`, `Ácido`, `Cobalto`, `Breu`, `Nostalgia`) achieve WCAG AA contrast >= 4.5:1.
     /// This table mirrors `src/theme/tokens.css` by hand: update both when a theme changes.
     #[test]
     fn all_themes_satisfy_wcag_aa_4_5_contrast() {
@@ -639,6 +693,19 @@ mod wcag_tests {
                 on_accent: "#000000",
                 accent_text: "#F2EEE6",
                 warn: "#FFB547",
+            },
+            ThemePalette {
+                name: "Nostalgia",
+                bg: "#ECE9D8",
+                surface_1: "#ECE9D8",
+                surface_2: "#FFFFFF",
+                text: "#000000",
+                text_2: "#333333",
+                text_3: "#55534A",
+                accent_btn: "#316AC5",
+                on_accent: "#FFFFFF",
+                accent_text: "#003399",
+                warn: "#8A4B00",
             },
         ];
 

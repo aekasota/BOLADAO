@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Smartphone } from "lucide-react";
+import { Smartphone } from "../../ui/icons";
 import { fallbackSettings } from "../../lib/ipc";
 import { phoneDownloadMode, phoneDownloadPatch, ReceivedSection } from "./ReceivedSection";
 

@@ -1,0 +1,613 @@
+/* Download page. */
+[data-theme="nostalgia"] {
+  --dl-pane-head: linear-gradient(90deg, #fff 0, #fff 24%, #c6d3f7);
+  --dl-pane-body: #eff3ff;
+  --dl-pane-text: #215dc6;
+  --dl-icon-error: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3CradialGradient id='a' cx='.36' cy='.26' r='.82'%3E%3Cstop offset='0' stop-color='%23ffb8a4'/%3E%3Cstop offset='.34' stop-color='%23f2614a'/%3E%3Cstop offset='.78' stop-color='%23d4260e'/%3E%3Cstop offset='1' stop-color='%23a51400'/%3E%3C/radialGradient%3E%3Cellipse cx='17' cy='29.4' rx='11' ry='2.1' opacity='.2'/%3E%3Ccircle cx='16' cy='15.5' r='13.5' fill='url(%23a)' stroke='%238c1100'/%3E%3Cpath d='M10.6 10.1l10.8 10.8M21.4 10.1L10.6 20.9' stroke='%238c1100' stroke-opacity='.45' stroke-width='5.4' stroke-linecap='round'/%3E%3Cpath d='M10.6 10.1l10.8 10.8M21.4 10.1L10.6 20.9' stroke='%23fff' stroke-width='3.9' stroke-linecap='round'/%3E%3C/svg%3E");
+  --dl-icon-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3ClinearGradient id='a' x1='.2' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbc2'/%3E%3Cstop offset='.45' stop-color='%23ffe23c'/%3E%3Cstop offset='1' stop-color='%23f0ae00'/%3E%3C/linearGradient%3E%3Cellipse cx='17' cy='29.6' rx='13' ry='1.8' opacity='.18'/%3E%3Cpath d='M14.2 3.5a2.1 2.1 0 0 1 3.6 0L30.2 25.4a2.1 2.1 0 0 1-1.8 3.1H3.6a2.1 2.1 0 0 1-1.8-3.1z' fill='url(%23a)' stroke='%23957000'/%3E%3Cpath d='M15.1 5a1 1 0 0 1 1.8 0l11.7 20.6' fill='none' stroke='%23fff' stroke-opacity='.75'/%3E%3Cpath d='M13.9 11.2a2.1 2.1 0 0 1 4.2 0l-.8 8.1h-2.6z' fill='%23111'/%3E%3Ccircle cx='16' cy='23.5' r='2.1' fill='%23111'/%3E%3C/svg%3E");
+  --dl-icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3CradialGradient id='a' cx='.36' cy='.28' r='.85'%3E%3Cstop offset='.35' stop-color='%23fff'/%3E%3Cstop offset='.8' stop-color='%23dbe5f8'/%3E%3Cstop offset='1' stop-color='%23a9bde2'/%3E%3C/radialGradient%3E%3Cpath d='M16 1.8c7.6 0 13.4 5.1 13.4 11.9 0 5-3.1 9.1-7.9 10.9l1.3 5.6-6.4-4.6H16C8.4 25.6 2.6 20.5 2.6 13.7S8.4 1.8 16 1.8z' fill='url(%23a)' stroke='%236f86b4'/%3E%3Ccircle cx='16' cy='7.7' r='2.1' fill='%231546c0'/%3E%3Cpath d='M12.9 11.8h4.9v7.3h1.7v1.9h-6.8v-1.9h1.7v-5.4h-1.5z' fill='%231546c0'/%3E%3C/svg%3E");
+  --dl-icon-ask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3CradialGradient id='a' cx='.36' cy='.28' r='.85'%3E%3Cstop offset='.35' stop-color='%23fff'/%3E%3Cstop offset='.8' stop-color='%23dbe5f8'/%3E%3Cstop offset='1' stop-color='%23a9bde2'/%3E%3C/radialGradient%3E%3Cpath d='M16 1.8c7.6 0 13.4 5.1 13.4 11.9 0 5-3.1 9.1-7.9 10.9l1.3 5.6-6.4-4.6H16C8.4 25.6 2.6 20.5 2.6 13.7S8.4 1.8 16 1.8z' fill='url(%23a)' stroke='%236f86b4'/%3E%3Cpath d='M11.9 10.3c.2-2.6 1.9-4 4.3-4 2.5 0 4.3 1.5 4.3 3.7 0 3.1-4.2 3.2-4.2 6.3' fill='none' stroke='%231546c0' stroke-width='3'/%3E%3Ccircle cx='16.3' cy='20' r='1.9' fill='%231546c0'/%3E%3C/svg%3E");
+
+  /* Link field: the address bar. The platform sits inside it, where the page icon used to be. */
+  .op-plate.dl-plate,
+  .op-plate.dl-plate:focus-within,
+  .op-plate.dl-plate[data-invalid] {
+    gap: 8px;
+    padding: 0 13px;
+    border-width: 1px;
+    border-color: var(--nos-edge);
+  }
+  .dl-plate .url-input {
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--nos-field);
+    color: #000;
+    background: #fff;
+    font-size: var(--fs-lg);
+    font-stretch: 100%;
+    caret-color: #000;
+  }
+  .dl-plate .url-input::placeholder {
+    color: #5e5e5e;
+    opacity: 1;
+  }
+  .dl-pill {
+    height: 30px;
+    padding: 0 2px 0 9px;
+    gap: 6px;
+    border: 1px solid var(--nos-field);
+    border-right: 0;
+    border-radius: 0;
+    background: #fff;
+  }
+  .dl-pill + .url-input {
+    margin-left: -8px;
+    border-left: 0;
+  }
+  .dl-pill-name {
+    color: #000;
+    font-size: var(--fs-base);
+  }
+  .dl-pill-kind {
+    color: #444;
+  }
+  .dl-pill::after {
+    content: "";
+    align-self: center;
+    width: 1px;
+    height: 16px;
+    margin-left: 5px;
+    background: #c5cfdc;
+  }
+  .dl-plate:focus-within :is(.url-input, .dl-pill) {
+    border-color: #3c6ea5;
+  }
+  .dl-plate[data-invalid] :is(.url-input, .dl-pill) {
+    border-color: #c8240e;
+    background: #fff4f1;
+  }
+  .dl-clear {
+    border: 1px solid #003c74;
+    border-radius: 3px;
+    color: #000;
+    background: var(--nos-push);
+    cursor: default;
+    transition: none;
+  }
+  .dl-clear:hover {
+    color: #000;
+    background: var(--nos-face-in), var(--nos-ring-hot);
+  }
+  .dl-clear:active {
+    background: var(--nos-push-down);
+  }
+  .dl-clear:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+  }
+  /* A link held over the window */
+  &[data-nos-drop] .dl-plate :is(.url-input, .dl-pill) {
+    border-color: var(--nos-select);
+    background: #dfe9fb;
+  }
+
+  /* Messages: the system's box, with the big icon on the left */
+  .op-panel.dl-alert {
+    gap: 12px 14px;
+    padding: 16px 18px;
+    border-color: var(--nos-edge);
+  }
+  .op-panel.dl-alert-compact {
+    padding: 14px 16px;
+  }
+  .dl-alert-icon {
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    align-self: center;
+    background: var(--dl-icon-error) center / contain no-repeat;
+  }
+  .dl-alert-icon > * {
+    display: none;
+  }
+  .dl-alert-compact::before {
+    content: "";
+    flex: none;
+    width: 32px;
+    height: 32px;
+    background: var(--dl-icon-ask) center / contain no-repeat;
+  }
+  .dl-alert-text,
+  .dl-alert-text > strong,
+  .dl-warn-text {
+    color: #000;
+  }
+  .dl-alert-text > small {
+    color: #333;
+  }
+  .op-panel.dl-info {
+    padding: 8px 10px 8px 12px;
+    gap: 10px;
+    color: #000;
+  }
+  .op-panel.dl-info::before {
+    content: "";
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background: var(--dl-icon-info) center / contain no-repeat;
+  }
+  .op-panel.dl-info > span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Words alone do not pass for a button: a link in a message, a task in a blue pane. */
+  .dl-tab :is(.dl-info, .dl-migrated, .dl-section) .ui-btn[data-variant="ghost"] {
+    padding: 0 7px !important;
+  }
+  .dl-tab :is(.dl-info, .dl-migrated, .dl-section) .ui-btn[data-variant="ghost"]:enabled {
+    border-color: transparent !important;
+    color: #0046d5 !important;
+    background: none !important;
+    text-decoration: underline;
+    cursor: pointer !important;
+  }
+  .dl-tab .dl-section .ui-btn[data-variant="ghost"]:enabled {
+    color: var(--dl-pane-text) !important;
+  }
+  .dl-tab .dl-section .ui-btn[data-variant="ghost"]:enabled:not(:hover) {
+    text-decoration: none;
+  }
+  .dl-tab :is(.dl-info, .dl-migrated, .dl-section) .ui-btn[data-variant="ghost"]:focus-visible {
+    outline-offset: -4px;
+  }
+
+  /* The yellow bar: something to read before going on */
+  .dl-warn,
+  .dl-codec,
+  .dl-migrated {
+    border: 1px solid #aca899;
+    border-radius: 0;
+    color: #000;
+    background: var(--nos-tip);
+    font-size: var(--fs-xs);
+  }
+  .dl-migrated::before {
+    content: "";
+    flex: none;
+    width: 18px;
+    height: 18px;
+    background: var(--dl-icon-info) center / contain no-repeat;
+  }
+  .dl-migrated > span {
+    flex: 1;
+    min-width: 0;
+  }
+  .dl-warn {
+    align-items: center;
+    padding: 7px 10px;
+  }
+  .dl-warn > svg {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    background: var(--dl-icon-warn) center / contain no-repeat;
+  }
+  .dl-warn > svg > * {
+    display: none;
+  }
+  .dl-codec > span {
+    padding-left: 24px;
+    color: #000;
+    background: var(--dl-icon-warn) 0 0 / 16px no-repeat;
+  }
+
+  /* Reading a link: the hourglass and the running blocks */
+  .dl-skeleton-label {
+    color: #000;
+  }
+  .op-skeleton.dl-sk-cover {
+    border: 1px solid #aca899;
+    border-radius: 0;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M9 5h14c0 6-1.5 8-5 11 3.5 3 5 5 5 11H9c0-6 1.5-8 5-11-3.5-3-5-5-5-11z' fill='%23fff' stroke='%23000'/%3E%3Cpath d='M11.5 9.5h9c-.6 2.6-2 3.9-4.5 6-2.5-2.1-3.9-3.4-4.5-6zM16 16v5M10.8 26c.5-2.6 2.2-3.6 5.2-5 3 1.4 4.7 2.4 5.2 5z' fill='%23000'/%3E%3Cpath d='M7.5 3.5h17v2h-17zM7.5 26.5h17v2h-17z' fill='%23fff' stroke='%23000'/%3E%3C/svg%3E") center / 32px no-repeat;
+    animation: none;
+  }
+  .dl-sk-lines {
+    height: 128px;
+    justify-content: center;
+  }
+  .dl-sk-lines > .op-skeleton {
+    display: none;
+  }
+  .dl-sk-lines > .op-skeleton:first-child {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    width: 100% !important;
+    height: 14px !important;
+    padding: 2px;
+    border: 1px solid #686868;
+    border-radius: 4px;
+    background: #fff;
+    animation: none;
+  }
+  .dl-sk-lines > .op-skeleton:first-child::before {
+    content: "";
+    display: block;
+    height: 100%;
+    background: var(--nos-gaps) 0 0 / 50px 100% no-repeat, var(--nos-green) 0 0 / 48px 100% no-repeat;
+    background-position-x: calc((100% + 100px) * var(--nos-run) - 50px);
+    background-position-x: round(calc((100% + 100px) * var(--nos-run) - 50px), 10px);
+    animation: nos-run 2.4s linear infinite;
+  }
+  .dl-sk-lines > .op-skeleton:first-child::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 3px;
+    box-shadow: inset 0 1px 1px #bebebe, inset 0 0 0 1px #efefef;
+  }
+
+  /* The analyzed link */
+  .op-panel.dl-card {
+    padding: 18px;
+    gap: 14px;
+  }
+  .dl-presets {
+    position: relative;
+    margin-top: 6px;
+    padding: 14px 11px 11px;
+    border: 1px solid var(--nos-group);
+    border-radius: 4px;
+  }
+  .dl-presets-label {
+    position: absolute;
+    top: -8px;
+    left: 8px;
+    margin: 0;
+    padding: 0 4px;
+    color: var(--nos-group-title);
+    background: var(--nos-face);
+  }
+  .dl-cover {
+    padding: 4px;
+    border: 1px solid #aca899;
+    border-radius: 0;
+    background: #fff;
+  }
+  .dl-cover-time {
+    right: 8px;
+    bottom: 8px;
+    padding: 1px 4px;
+    border: 1px solid #000;
+    border-radius: 0;
+    color: #000;
+    background: var(--nos-tip);
+  }
+  .dl-media-title {
+    color: #000;
+  }
+  .dl-media-meta,
+  .dl-tab .phone-destination,
+  .dl-label,
+  .dl-note,
+  .dl-range-label {
+    color: #000;
+  }
+  .dl-media-size {
+    color: #444;
+  }
+  .dl-hdr {
+    border: 1px solid #b98b00;
+    border-radius: 0;
+    color: #5c4300;
+    background: linear-gradient(#fff6c9, #ffd95e);
+    line-height: 12px;
+  }
+
+  /* Sections: the folder tasks of the side pane */
+  .dl-tab :is(.dl-section, .output-summary) > .ui-disclosure-summary {
+    min-height: 25px;
+    padding: 0 3px 0 10px;
+    border-radius: 4px 4px 0 0;
+    color: var(--dl-pane-text);
+    background: var(--dl-pane-head);
+    font-size: var(--fs-xs);
+  }
+  .dl-tab :is(.dl-section, .output-summary) > .ui-disclosure-summary:hover {
+    color: #2a6fe8;
+  }
+  .dl-tab :is(.dl-section, .output-summary) > .ui-disclosure-summary:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -2px;
+  }
+  .dl-tab :is(.dl-section, .output-summary) .ui-disclosure-text > svg {
+    width: 17px;
+    height: 17px;
+    color: var(--dl-pane-text);
+  }
+  .dl-tab :is(.dl-section-count, .ui-section-count) {
+    color: var(--dl-pane-text);
+    font-weight: 400;
+  }
+  .dl-tab :is(.dl-section, .output-summary) > .ui-disclosure-body {
+    padding: 12px;
+    border: 1px solid #fff;
+    border-top: 0;
+    background: var(--dl-pane-body);
+    animation: dl-pane-open 0.16s ease-out;
+  }
+  .dl-subpanel,
+  .schedule-inline > .ui-disclosure-body .st-line.dl-subpanel {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .dl-tab .schedule-inline > .ui-disclosure-body .st-line:first-child {
+    margin-top: 0;
+  }
+  .batch-options .schedule-inline {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .dl-tab :is(.dl-size .st-input, .schedule-inline input, .dl-meta .st-input) {
+    border: 1px solid var(--nos-field);
+    border-radius: 0;
+    color: #000;
+    background: #fff;
+  }
+  .dl-tab .dl-meta .st-input {
+    height: 28px;
+  }
+  /* Without this the text sits 1px low in the box */
+  .dl-tab :is(.dl-size, .dl-meta) .st-input {
+    padding-bottom: 1px;
+  }
+  /* The shared form frames this button in any state; off, it goes grey like the others. */
+  .dl-tab .dl-meta > .st-line > .ui-btn[data-variant="ghost"]:disabled {
+    border-color: var(--nos-off-line) !important;
+    background: var(--nos-off-face) !important;
+  }
+  /* Keep or clear a tag: the button at the end of a field, as in the workshop */
+  .dl-meta .meta-input button {
+    width: 17px;
+    border: 1px solid #b0c4f5;
+    border-radius: 2px;
+    color: #4d6185;
+    background: var(--nos-knob);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+    cursor: default;
+  }
+  .dl-meta .meta-input button:hover {
+    color: #2c3f63;
+    background: var(--nos-knob-hot);
+  }
+  .dl-meta .meta-input button:is(:active, [aria-pressed="true"]) {
+    color: #2c3f63;
+    background: var(--nos-knob-down);
+  }
+  .dl-meta .meta-input button:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -3px;
+  }
+  .dl-tab .schedule-inline input:not([role="spinbutton"]) {
+    height: 24px;
+    padding: 0 6px 1px;
+  }
+  .dl-tab .dl-names .ui-btn {
+    height: 24px !important;
+  }
+  .dl-names > .ui-disclosure-body > small {
+    display: block;
+    margin: 5px 0 7px;
+  }
+  .dl-names-list {
+    max-height: 168px;
+  }
+  .dl-tab .dl-names .batch-name {
+    min-height: 28px;
+    margin: 0;
+  }
+  .dl-tab .output-summary > .ui-disclosure-body {
+    padding: 5px 12px;
+  }
+  .dl-size .st-action {
+    border: 1px solid #003c74;
+    border-radius: 3px;
+    color: #000;
+    background: var(--nos-push);
+    cursor: default;
+  }
+  .dl-size .st-action:hover {
+    background: var(--nos-face-in), var(--nos-ring-hot);
+  }
+  .dl-size .st-action:active {
+    background: var(--nos-push-down);
+  }
+  .dl-size .st-action:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+  }
+  /* A task of the pane: an icon and blue words */
+  .dl-subpanel :is(.edit-link, .cut-marker) {
+    justify-self: start;
+    align-self: flex-start;
+    width: auto;
+    min-height: 22px;
+    margin-left: -3px;
+    padding: 1px 3px;
+    border: 0;
+    border-radius: 0;
+    color: var(--dl-pane-text);
+    background: none;
+    cursor: pointer;
+  }
+  .dl-subpanel :is(.edit-link, .cut-marker):hover:not(:disabled) {
+    text-decoration: underline;
+  }
+  .dl-subpanel :is(.edit-link, .cut-marker):focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: 0;
+  }
+  .dl-size[data-invalid] .st-input {
+    border-color: #c8240e;
+    background: #fff4f1;
+  }
+  .dl-field-error {
+    color: #b01c08;
+  }
+
+  .dl-path-preview .ui-path {
+    height: 28px;
+    padding: 0 2px 0 7px;
+  }
+  .dl-path-preview .ui-path > span:last-child:not(:first-of-type) {
+    margin: 2px 0;
+  }
+  .dl-kbd {
+    color: #444;
+  }
+  :is(.dl-actions, .batch-actions) .ui-btn {
+    height: 32px !important;
+    padding: 0 16px !important;
+  }
+
+  /* Playlist: a folder in the details view */
+  .dl-playlist {
+    border-top-color: #aca899;
+    box-shadow: inset 0 1px #fff;
+  }
+  .dl-pl-list,
+  .dl-dups-list {
+    border: 1px solid var(--nos-field);
+    border-radius: 0;
+    background: #fff;
+  }
+  .dl-pl-row {
+    min-height: 24px;
+    padding: 2px 8px;
+    border: 0;
+    color: #000;
+    font-size: var(--fs-base);
+  }
+  .dl-pl-index,
+  .dl-pl-duration {
+    color: #555;
+  }
+  .dl-pl-index {
+    min-width: 34px !important;
+  }
+  .dl-pl-row:hover {
+    background: #eef3fb;
+  }
+  .dl-pl-row:active,
+  .dl-pl-row:has(.ui-check:focus-visible) {
+    background: var(--nos-select);
+  }
+  .dl-pl-row:is(:active, :has(.ui-check:focus-visible)) span {
+    color: #fff;
+    outline-color: #fff !important;
+  }
+
+  /* Several links */
+  .dl-batch-title {
+    color: #000;
+    font-size: var(--fs-title);
+  }
+  .dl-batch-sub {
+    color: #333;
+  }
+  .batch-options {
+    border-top-color: #aca899;
+    box-shadow: inset 0 1px #fff;
+  }
+  .dl-dups {
+    position: relative;
+    margin-top: 6px;
+    padding: 13px 11px 11px;
+    border: 1px solid var(--nos-group);
+    border-radius: 4px;
+    background: none;
+  }
+  .dl-dups > strong {
+    position: absolute;
+    top: -8px;
+    left: 8px;
+    padding: 0 4px;
+    color: var(--nos-group-title);
+    background: var(--nos-face);
+    font-size: var(--fs-xs);
+    font-weight: 400;
+  }
+  .dl-dups > small {
+    color: #000;
+  }
+  .dl-dups-list {
+    gap: 0;
+    margin: 0;
+    padding: 2px 6px;
+  }
+  .dl-dups-list .ui-check {
+    min-height: 22px;
+  }
+
+  /* Under way */
+  .dl-active {
+    border-top: 1px solid #aca899;
+    background: var(--nos-face);
+    box-shadow: inset 0 1px #fff;
+  }
+  .dl-active-title {
+    color: #000;
+    font-size: var(--fs-xs);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .dl-active-job {
+    padding: 6px 9px 7px;
+    border: 1px solid #003c74;
+    border-radius: 3px;
+    background: var(--nos-push);
+    cursor: default;
+    transition: none;
+  }
+  .dl-active-job:hover {
+    border-color: #003c74;
+    background: var(--nos-face-in), var(--nos-ring-hot);
+  }
+  .dl-active-job:active {
+    background: var(--nos-push-down);
+  }
+  .dl-active-job:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+  }
+  .dl-active-name,
+  .dl-active-pct {
+    color: #000;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dl-tab .ui-disclosure-body,
+    .dl-sk-lines > .op-skeleton:first-child::before {
+      --nos-run: 0.5;
+      animation: none;
+    }
+  }
+  &[data-reduce-motion="true"] .dl-tab .ui-disclosure-body,
+  &[data-reduce-motion="true"] .dl-sk-lines > .op-skeleton:first-child::before {
+    --nos-run: 0.5;
+    animation: none;
+  }
+}
+
+@keyframes dl-pane-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}

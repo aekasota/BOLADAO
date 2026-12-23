@@ -9,7 +9,7 @@ const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as {
 const tokens = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");
 
 type Rgb = [number, number, number];
-const THEMES = ["sangue", "papel", "acido", "cobalto", "breu"];
+const THEMES = ["sangue", "papel", "acido", "cobalto", "breu", "nostalgia"];
 
 function themeVars(theme: string): Record<string, string> {
   const block = new RegExp(`\\[data-theme="${theme}"\\]\\s*\\{([^}]*)\\}`).exec(tokens)?.[1] ?? "";
@@ -40,7 +40,7 @@ describe("tokens", () => {
     }
   });
 
-  it("keeps the empty slider rail at 3:1 or more against every surface in the five themes", () => {
+  it("keeps the empty slider rail at 3:1 or more against every surface in every theme", () => {
     const rule = /--track:\s*color-mix\(in srgb, var\(--text-3\) (\d+)%, var\(--surface-2\)\)/.exec(tokens);
     expect(rule).not.toBeNull();
     const p = Number(rule![1]) / 100;

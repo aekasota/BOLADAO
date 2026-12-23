@@ -1,3 +1,4 @@
+import { NostalgiaSettings } from "../../theme/nostalgia/NostalgiaSettings";
 import {Maintenance} from "./Maintenance";
 import {ReceivedSection} from "./ReceivedSection";
 import { useWords } from "../../i18n/words";
@@ -22,7 +23,7 @@ import {
   Sliders,
   Terminal,
   Trash2,
-} from "lucide-react";
+} from "../../ui/icons";
 import {
   api,
   BandwidthProfile,
@@ -55,7 +56,8 @@ import {
   Tooltip,
 } from "../../ui/Primitives";
 import { formatDate, formatDecimal, useT } from "../../i18n";
-import { forPlatform } from "../../lib/platform";
+import { forPlatform, PLATFORM } from "../../lib/platform";
+import { NEWS_TITLE } from "../../app/news";
 
 // Where the profile lives on each system (paths/mod.rs).
 const CONFIG_DIR = forPlatform({
@@ -816,7 +818,8 @@ export const SettingsTab: React.FC = () => {
                     { id: "acido", name: t.settings.appearance.themes.acido, swA: "#C6FF00", swB: "#121212" },
                     { id: "cobalto", name: t.settings.appearance.themes.cobalto, swA: "#2B4BFF", swB: "#0D0F1A" },
                     { id: "breu", name: t.settings.appearance.themes.breu, swA: "#000000", swB: "#1A1A1A" },
-                  ] as { id: ThemeId; name: string; swA: string; swB: string }[]
+                    { id: "nostalgia", name: t.settings.appearance.themes.nostalgia },
+                  ] as { id: ThemeId; name: string; swA?: string; swB?: string }[]
                 ).map((th) => {
                   const selected = settings.theme === th.id;
                   return (
@@ -828,15 +831,17 @@ export const SettingsTab: React.FC = () => {
                       onSelect={() => updateSettings({ theme: th.id })}
                     >
                       <span
-                        className="theme-swatch"
+                        className={th.swA ? "theme-swatch" : "theme-swatch theme-swatch-nostalgia"}
                         aria-hidden="true"
-                        style={{ background: `repeating-linear-gradient(-45deg, ${th.swA} 0 10px, ${th.swB} 10px 18px)` }}
+                        style={th.swA ? { background: `repeating-linear-gradient(-45deg, ${th.swA} 0 10px, ${th.swB} 10px 18px)` } : undefined}
                       />
                       <span className="theme-name">{th.name}</span>
                     </SelectableCard>
                   );
                 })}
               </div>
+
+              {settings.theme === "nostalgia" && <NostalgiaSettings />}
 
               {christmas && (
                 <div className="natal-setting">
@@ -862,67 +867,76 @@ export const SettingsTab: React.FC = () => {
                 </div>
               )}
 
-              <div className="settings-group">
-                <div className="settings-slider-head">
-                  <span className="settings-label">{t.settings.appearance.intensity}</span>
-                  <span>
-                    {Math.round((settings.shader_intensity ?? 1) * 100)}%
-                  </span>
-                </div>
-                <Slider
-                  ariaLabel={t.settings.appearance.intensity}
-                  min={0.1}
-                  max={1.0}
-                  step={0.05}
-                  value={[settings.shader_intensity ?? 1.0]}
-                  onValueChange={([v]) => updateSettings({ shader_intensity: v })}
-                />
-              </div>
+              {/* The Op-Art background: Nostalgia has its own. */}
+              {settings.theme !== "nostalgia" && (
+                <>
+                  <div className="settings-group">
+                    <div className="settings-slider-head">
+                      <span className="settings-label">{t.settings.appearance.intensity}</span>
+                      <span>
+                        {Math.round((settings.shader_intensity ?? 1) * 100)}%
+                      </span>
+                    </div>
+                    <Slider
+                      ariaLabel={t.settings.appearance.intensity}
+                      min={0.1}
+                      max={1.0}
+                      step={0.05}
+                      value={[settings.shader_intensity ?? 1.0]}
+                      onValueChange={([v]) => updateSettings({ shader_intensity: v })}
+                    />
+                  </div>
 
-              <div className="settings-group">
-                <div className="settings-slider-head">
-                  <span className="settings-label">{t.settings.appearance.density}</span>
-                  <span>
-                    {formatDecimal(settings.shader_stripe_density, 2)}×
-                  </span>
-                </div>
-                <Slider
-                  ariaLabel={t.settings.appearance.density}
-                  min={0.7}
-                  max={1.4}
-                  step={0.05}
-                  value={[settings.shader_stripe_density]}
-                  onValueChange={([v]) => updateSettings({ shader_stripe_density: v })}
-                />
-              </div>
+                  <div className="settings-group">
+                    <div className="settings-slider-head">
+                      <span className="settings-label">{t.settings.appearance.density}</span>
+                      <span>
+                        {formatDecimal(settings.shader_stripe_density, 2)}×
+                      </span>
+                    </div>
+                    <Slider
+                      ariaLabel={t.settings.appearance.density}
+                      min={0.7}
+                      max={1.4}
+                      step={0.05}
+                      value={[settings.shader_stripe_density]}
+                      onValueChange={([v]) => updateSettings({ shader_stripe_density: v })}
+                    />
+                  </div>
 
-              <div className="settings-group">
-                <span className="settings-label">{t.settings.appearance.frameRate}</span>
-                <Segmented<"display" | "60" | "30">
-                  id="background-fps"
-                  label={t.settings.appearance.frameRate}
-                  value={settings.background_fps === 60 ? "60" : settings.background_fps === 30 ? "30" : "display"}
-                  onChange={(v) => updateSettings({ background_fps: v === "60" ? 60 : v === "30" ? 30 : null })}
-                  disabled={reduceMotion}
-                  options={[
-                    { value: "display", label: t.settings.appearance.frameRateDisplay },
-                    { value: "60", label: t.settings.appearance.frameRate60 },
-                    { value: "30", label: t.settings.appearance.frameRate30 },
-                  ]}
-                />
-                <span className="settings-meta">
-                  {!reduceMotion
-                    ? t.settings.appearance.frameRateHelp
-                    : settings.reduce_motion
-                      ? t.settings.appearance.frameRateStill
-                      : t.settings.appearance.frameRateStillSystem}
-                </span>
-              </div>
+                  <div className="settings-group">
+                    <span className="settings-label">{t.settings.appearance.frameRate}</span>
+                    <Segmented<"display" | "60" | "30">
+                      id="background-fps"
+                      label={t.settings.appearance.frameRate}
+                      value={settings.background_fps === 60 ? "60" : settings.background_fps === 30 ? "30" : "display"}
+                      onChange={(v) => updateSettings({ background_fps: v === "60" ? 60 : v === "30" ? 30 : null })}
+                      disabled={reduceMotion}
+                      options={[
+                        { value: "display", label: t.settings.appearance.frameRateDisplay },
+                        { value: "60", label: t.settings.appearance.frameRate60 },
+                        { value: "30", label: t.settings.appearance.frameRate30 },
+                      ]}
+                    />
+                    <span className="settings-meta">
+                      {!reduceMotion
+                        ? t.settings.appearance.frameRateHelp
+                        : settings.reduce_motion
+                          ? t.settings.appearance.frameRateStill
+                          : t.settings.appearance.frameRateStillSystem}
+                    </span>
+                  </div>
+                </>
+              )}
 
               <Toggle
                 checked={settings.reduce_motion}
                 onChange={(v) => updateSettings({ reduce_motion: v })}
-                label={t.settings.appearance.reduceMotion}
+                label={
+                  settings.theme === "nostalgia" && PLATFORM === "windows"
+                    ? w("Reduzir movimento (sem animações, visualizador parado)", "Reduce motion (no animations, still visualizer)", "Reducir el movimiento (sin animaciones, visualizador quieto)")
+                    : t.settings.appearance.reduceMotion
+                }
               />
             </>
           )}
@@ -935,7 +949,7 @@ export const SettingsTab: React.FC = () => {
                   {t.settings.components.title}
                 </h2>
                 <Button size="sm" variant="secondary" onClick={()=>window.dispatchEvent(new CustomEvent("tools-view",{detail:"news"}))}>
-                  {w("Novidades da 2.0.0", "What’s new in 2.0.0", "Novedades de la 2.0.0")}
+                  {w(...NEWS_TITLE)}
                 </Button>
               </div>
               {updateBlocker && (

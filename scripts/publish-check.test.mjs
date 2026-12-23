@@ -14,6 +14,9 @@ describe("blockedFiles", () => {
         "LICENSE",
         "docs/CELULAR.md",
         "docs/NOTAS-2.0.0.md",
+        "docs/NOTAS-2.1.0.md",
+        "docs/arquitetura-claro.svg",
+        "docs/arquitetura-escuro.svg",
         "docs/screenshots/baixar.png",
         "docs/screenshots/escuro/fila.png",
         ".github/ISSUE_TEMPLATE/bug_report.md",
@@ -40,8 +43,10 @@ describe("blockedFiles", () => {
       "docs/REVISAO-TEXTOS-2.0.0.md",
       "docs/NATAL-2.0.0.md",
       "docs/commit-2.0.0.txt",
+      "docs/commit-2.1.0.txt",
       // Nothing new is public by default, nor something next to the screenshots.
       "docs/NOVO.md",
+      "docs/arquitetura.svg",
       "docs/screenshots.md",
       "docs/CELULAR.md.bak",
     ];

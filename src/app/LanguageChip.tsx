@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, Languages } from "lucide-react";
+import { Check, Languages } from "../ui/icons";
 import { HTML_LANG, Lang, LANGS, LANGUAGE_NAMES, useSystemLanguage, useT } from "../i18n";
 import { useSettingsStore } from "../stores/settingsStore";
 import { OS_NAME } from "../lib/platform";

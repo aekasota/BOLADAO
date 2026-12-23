@@ -71,7 +71,7 @@
   text-wrap: pretty;
 }
 
-/* Title with one action on the right ("Componentes embutidos   [Novidades da 2.0.0]"). */
+/* Title with one action on the right ("Componentes embutidos   [Novidades da 2.1.0]"). */
 .settings-head {
   display: flex;
   align-items: center;
@@ -425,8 +425,13 @@
 
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
+}
+@media (max-width: 1040px) {
+  .theme-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .theme-card {
   padding: 10px;

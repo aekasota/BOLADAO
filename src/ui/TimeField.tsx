@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { clockTime, isClockDraft, parseClock, stepClock } from "./clock";
 import { decimalSeparator } from "./NumberField";
+import { useSpin } from "../theme/nostalgia/spin";
 import "./controls.css";
 
 /**
@@ -66,11 +67,19 @@ export function TimeField({ value, onChange, min = 0, max, label, size, placehol
     emit(next);
     return next;
   }
+  function stepBy(dir: 1 | -1, big: boolean) {
+    const typed = draft === null ? undefined : parseClock(draft);
+    const next = stepClock(typed === undefined ? value : typed, dir, big, min, limit);
+    emit(next);
+    setDraft(show(next));
+  }
+  const { spin, press } = useSpin(stepBy, disabled);
 
   return (
     <div
       className={"ui-number ui-time" + (className ? " " + className : "")}
       data-size={size}
+      data-spin={spin}
       data-invalid={invalid || undefined}
       data-disabled={disabled || undefined}
       data-empty={shown === "" || undefined}
@@ -80,6 +89,7 @@ export function TimeField({ value, onChange, min = 0, max, label, size, placehol
           e.preventDefault();
           input.focus();
         }
+        press(e);
       }}
     >
       <input
@@ -121,10 +131,7 @@ export function TimeField({ value, onChange, min = 0, max, label, size, placehol
           if (e.nativeEvent.isComposing) return;
           if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             e.preventDefault();
-            const typed = draft === null ? undefined : parseClock(draft);
-            const next = stepClock(typed === undefined ? value : typed, e.key === "ArrowUp" ? 1 : -1, e.shiftKey, min, limit);
-            emit(next);
-            setDraft(show(next));
+            stepBy(e.key === "ArrowUp" ? 1 : -1, e.shiftKey);
           } else if ((e.key === "Home") || (e.key === "End" && max !== undefined)) {
             e.preventDefault();
             const next = e.key === "Home" ? min : limit;

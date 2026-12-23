@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { AlertCircle, Smartphone, X } from "lucide-react";
+import { AlertCircle, Smartphone, X } from "../ui/icons";
 import { useLang } from "../i18n";
 import { bytes } from "../mobile/api";
 import { Button } from "../ui/Primitives";

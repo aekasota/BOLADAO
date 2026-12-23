@@ -345,7 +345,21 @@ pub fn run() {
             }
             // Painted before the interface loads: the saved theme's background, never a flash of
             // another one.
-            let [r, g, b] = settings.read().theme.background();
+            let (theme, still) = {
+                let saved = settings.read();
+                (saved.theme, saved.reduce_motion)
+            };
+            let [r, g, b] = if theme == settings::ThemeId::Nostalgia {
+                // This theme opens on a black start-up screen, so the page has to know before it draws.
+                init_script.push_str(&format!(" window.__BOLADAO_NOSTALGIA__ = {};", !still));
+                if still {
+                    theme.background()
+                } else {
+                    [0, 0, 0]
+                }
+            } else {
+                theme.background()
+            };
             let builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                     .title(APP_NAME)
@@ -772,9 +786,17 @@ fn serve_media(main: bool, request: tauri::http::Request<Vec<u8>>) -> Response<V
     let kind = parts.next().unwrap_or("");
     let fname = parts.next().unwrap_or("");
 
+    let asked = request.headers().get(header::ORIGIN);
+    let asked = asked.and_then(|o| o.to_str().ok());
     if kind == "play" {
-        return studio::play(&request, fname)
+        let mut response = studio::play(&request, fname)
             .unwrap_or_else(|| Response::builder().status(404).body(Vec::new()).unwrap());
+        // The app's own page reads the sound it plays (the visualizer), and nobody else.
+        response.headers_mut().insert(
+            header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            header::HeaderValue::from_static(own_origin(asked)),
+        );
+        return response;
     }
     // Only names the app generates itself, which also rules out traversal (`..`, `/`, `\`)
     // and drive-relative names such as `C:arquivo`.
@@ -804,8 +826,7 @@ fn serve_media(main: bool, request: tauri::http::Request<Vec<u8>>) -> Response<V
             .unwrap();
     };
 
-    let asked = request.headers().get(header::ORIGIN);
-    cached_response(kind, asked.and_then(|o| o.to_str().ok()), bytes)
+    cached_response(kind, asked, bytes)
 }
 
 /// A cached image of `kind`. The interface paints a waveform as a mask, and a browser takes a

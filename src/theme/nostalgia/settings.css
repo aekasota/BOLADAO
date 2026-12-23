@@ -1,0 +1,617 @@
+/* Settings: the blue side pane of the folders, each section a window, each subject a group box.
+   The page's own sheet loads with the tab, after this one; the theme's attribute outweighs it. */
+
+/* The theme's card is on the page in every theme: hill, sky and task bar in its sample. */
+.theme-swatch-nostalgia {
+  background:
+    linear-gradient(180deg, #8fd58a, #3f9f3a 35%, #2c7d28) 0 100% / 22% max(4px, 8%) no-repeat,
+    linear-gradient(180deg, #58c1f5, #1590e8 35%, #0f79cf) 100% 100% / 16% max(4px, 8%) no-repeat,
+    linear-gradient(180deg, #6ea6fb, #2663e0 35%, #1a48b4) 0 100% / 100% max(4px, 8%) no-repeat,
+    radial-gradient(ellipse 78% 60% at 24% 112%, #3c7413 0, #5a981b 60%, #8fcb34 98%, transparent 100%),
+    radial-gradient(ellipse 80% 44% at 96% 114%, #35690f 0, #4f8b18 70%, #79b52b 98%, transparent 100%),
+    radial-gradient(closest-side, #fff 30%, rgba(255, 255, 255, 0)) 62% 20% / 22% 22% no-repeat,
+    radial-gradient(closest-side, #fff 30%, rgba(255, 255, 255, 0)) 72% 26% / 26% 20% no-repeat,
+    radial-gradient(closest-side, #fff 25%, rgba(255, 255, 255, 0)) 56% 28% / 34% 14% no-repeat,
+    radial-gradient(closest-side, #fff 15%, rgba(255, 255, 255, 0)) 98% 41% / 34% 15% no-repeat,
+    radial-gradient(closest-side, #fff 10%, rgba(255, 255, 255, 0)) 12% 11% / 24% 15% no-repeat,
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0)) 6% 16% / 36% 11% no-repeat,
+    linear-gradient(180deg, #2864d3, #5e97ee 45%, #b9d6f9 72%);
+}
+
+[data-theme="nostalgia"] {
+  --set-off: #66655a;
+  --set-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13'%3E%3Cpath d='M2 6.2l3 3.1 6-6.6' fill='none' stroke='%23167016' stroke-width='3.4'/%3E%3Cpath d='M2 6.2l3 3.1 6-6.6' fill='none' stroke='%2334b334' stroke-width='1.8'/%3E%3C/svg%3E");
+  --set-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13'%3E%3Cpath d='M3 3l7 7M10 3l-7 7' fill='none' stroke='%238d8b7d' stroke-width='2.2'/%3E%3C/svg%3E");
+
+  /* The two windows are in the middle of the desktop, with or without the scroll bar; the place
+     kept on the left comes out of the padding, so the lines break where they did. */
+  div:has(> .settings-layout) {
+    padding-inline: 15px !important;
+    scrollbar-gutter: stable both-edges;
+  }
+
+  /* Side pane ------------------------------------------------------------------------------- */
+  .op-panel.settings-nav {
+    gap: 0;
+    padding: 13px 13px 18px;
+    background:
+      linear-gradient(#d6dff7, #d6dff7) 13px 38px / calc(100% - 26px) calc(100% - 51px) no-repeat,
+      linear-gradient(#fff, #fff) 12px 38px / calc(100% - 24px) calc(100% - 50px) no-repeat,
+      linear-gradient(180deg, #7ba2e7, #6375d6) 2px 2px / calc(100% - 4px) calc(100% - 4px) no-repeat,
+      var(--nos-blue);
+  }
+  .settings-nav::before {
+    content: "Selecione uma categoria";
+    height: 25px;
+    margin: 0 -1px 6px;
+    padding: 0 11px;
+    border-radius: 4px 4px 0 0;
+    background: linear-gradient(90deg, #fff 0, #fff 24%, #c6d3f7);
+    color: #215dc6;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    line-height: 25px;
+  }
+  .settings-nav:lang(en)::before {
+    content: "Pick a category";
+  }
+  .settings-nav:lang(es)::before {
+    content: "Elige una categoría";
+  }
+  .settings-nav-item {
+    height: 26px;
+    padding: 0 6px 0 10px;
+    border-radius: 0;
+    gap: 7px;
+    color: #215dc6;
+    cursor: default;
+    transition: none;
+  }
+  .settings-nav-item:hover:not([data-active="true"]) {
+    background: none;
+    color: #1a4fb0;
+    text-decoration: underline;
+  }
+  .settings-nav-item[data-active="true"] {
+    background: var(--nos-select);
+    color: #fff;
+  }
+  .settings-nav-item:focus-visible {
+    outline: 1px dotted currentColor;
+    outline-offset: -2px;
+  }
+
+  /* The window of a section ------------------------------------------------------------------ */
+  .op-panel.settings-body {
+    --field-h: 26px;
+    --field-h-sm: 26px;
+    gap: 16px;
+    padding: 0 14px 16px;
+    border-radius: 8px 8px 0 0;
+    color: #000;
+  }
+  .settings-title {
+    padding: 0 10px;
+    color: #fff;
+    font: bold 13px/29px var(--nos-title-font);
+    letter-spacing: 0;
+    text-transform: none;
+    text-shadow: 1px 1px 1px var(--nos-title-shade);
+  }
+  .settings-body > .settings-title,
+  .settings-head {
+    margin: -1px -15px 0;
+    border-radius: 8px 8px 0 0;
+    background: var(--nos-title) 0 0 / 100% 29px no-repeat;
+  }
+  /* A title with an action: the action goes to a tool bar under it. */
+  .settings-head {
+    justify-content: flex-end;
+    gap: 0;
+    padding: 0 8px 0 0;
+    background:
+      var(--nos-title) 0 0 / 100% 29px,
+      linear-gradient(#aca899, #aca899) 3px 100% / calc(100% - 6px) 1px,
+      linear-gradient(#f7f5ed, #e4dfcb) 3px 29px / calc(100% - 6px) 100%;
+    background-repeat: no-repeat;
+  }
+  .settings-head > .settings-title {
+    flex: 0 0 100%;
+  }
+  .settings-head > .ui-btn {
+    margin: 5px 0 6px;
+  }
+  .settings-body .ui-btn {
+    height: 26px !important;
+  }
+  .settings-body .ui-btn[style*="height: 28px"] {
+    height: 24px !important;
+  }
+  .settings-body .ui-chip {
+    height: 24px !important;
+    padding: 0 10px !important;
+  }
+  .settings-tags .ui-chip {
+    --nos-icon-color: inline;
+  }
+  /* The programs running now: whole lines of buttons, never half of one at the bottom. */
+  .settings-tags[style*="max-height"] {
+    max-height: 114px !important;
+  }
+  .settings-body .ui-seg {
+    min-height: 24px;
+  }
+  .settings-field {
+    padding: 0 6px;
+  }
+  .settings-body .ui-path {
+    padding: 0 2px 0 6px;
+  }
+  .settings-body .ui-path > span:last-child:not(:first-of-type) {
+    margin: 2px 0;
+  }
+  .settings-intro {
+    margin: 0;
+  }
+  .settings-intro,
+  .settings-text,
+  .settings-sublabel,
+  .settings-path-preview,
+  .settings-item-meta,
+  .settings-slider-head > :last-child,
+  .phone-settings-hint,
+  .received-limit,
+  .settings-body :is(.received-block, .receive-settings) > small,
+  .settings-body .tools-row p {
+    color: #000;
+    font-weight: 400;
+  }
+  .settings-body :is(.received-block, .receive-settings) > small[role="alert"] {
+    color: var(--warn);
+  }
+  .settings-text {
+    line-height: 16px;
+  }
+  .settings-body code {
+    font-size: 1em;
+    color: inherit;
+  }
+  .settings-field[aria-invalid="true"] {
+    border-color: #c8240e;
+    background: #fff4f1;
+  }
+  .settings-body .phone-text-action {
+    height: auto;
+    min-height: 0;
+    padding: 1px 2px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: #003399;
+    font-size: var(--fs-xs);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  /* Group boxes ----------------------------------------------------------------------------- */
+  .settings-body > :is(.settings-group, .settings-inline, .settings-field-grid, .settings-maintenance, .phone-settings-group:not(:has(> .received-block))),
+  .settings-body .received-block {
+    position: relative;
+    padding: 15px 11px 11px;
+    border: 1px solid var(--nos-group);
+    border-radius: 4px;
+  }
+  .settings-body > :is(.settings-group, .settings-inline) > .settings-label,
+  .settings-body > .settings-group > .settings-slider-head > .settings-label,
+  .settings-body > .settings-field-grid::before,
+  .settings-body > .settings-maintenance::before,
+  .phone-settings-group:not(:has(> .received-block)) > .phone-settings-title,
+  .settings-body .received-block > strong,
+  .settings-body .receive-settings > strong {
+    position: absolute;
+    top: -8px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+    padding: 0 4px;
+    background: var(--nos-face);
+    color: var(--nos-group-title);
+    font-size: var(--fs-md);
+    font-weight: 400;
+    line-height: 15px;
+  }
+  .settings-field-grid::before {
+    content: "Downloads simultâneos";
+  }
+  .settings-field-grid:lang(en)::before {
+    content: "Simultaneous downloads";
+  }
+  .settings-field-grid:lang(es)::before {
+    content: "Descargas simultáneas";
+  }
+  .settings-maintenance::before {
+    content: "Manutenção";
+  }
+  .settings-maintenance:lang(en)::before {
+    content: "Maintenance";
+  }
+  .settings-maintenance:lang(es)::before {
+    content: "Mantenimiento";
+  }
+  .settings-slider-head {
+    justify-content: flex-end;
+  }
+  /* Not the limit in use, but it answers to the mouse: grey words, the slider as it is. */
+  .settings-group[style*="opacity"] {
+    opacity: 1 !important;
+  }
+  .settings-group[style*="opacity"] :is(.settings-slider-head > :last-child, .settings-meta) {
+    color: var(--set-off);
+  }
+
+  /* "Adjusted to…" has its place at the end of the help line, not a line of its own. */
+  .received-block:has(> .received-note) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .received-limits {
+    grid-column: 1 / -1;
+  }
+  .received-block > .received-note {
+    grid-area: 2 / 2;
+  }
+  .received-note + small {
+    grid-area: 2 / 1;
+  }
+  /* The same for the count of arguments; what is wrong with them takes the whole line. */
+  .settings-group:has(> .settings-field-note, > .settings-field-error) {
+    flex-flow: row wrap;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .settings-group > .settings-field-note {
+    min-height: 0;
+    line-height: var(--lh-meta);
+  }
+  .settings-group > :is(.settings-field-error, .settings-field-error + div) {
+    flex: 0 0 100%;
+  }
+  .settings-maintenance > small:empty {
+    margin-top: -12px;
+  }
+
+  /* A heading over several boxes: the line of the groups in My Computer. */
+  .phone-settings-group {
+    gap: 16px;
+    padding: 0;
+    border: 0;
+  }
+  .phone-settings-group:not(:has(> .received-block)) {
+    gap: 6px;
+  }
+  .phone-settings-group > .received-block {
+    margin: 0;
+  }
+  .phone-settings-group:has(> .received-block) > .phone-settings-title,
+  .settings-body > .tools-row > b {
+    padding-bottom: 3px;
+    background: linear-gradient(90deg, #70bfff, rgba(112, 191, 255, 0)) 0 100% / 320px 1px no-repeat;
+    color: #000;
+    font-size: var(--fs-md);
+    font-weight: 700;
+    line-height: 18px;
+  }
+
+  /* Lists: one white box, a line per item, like the installed programs ---------------------- */
+  .settings-list {
+    gap: 0;
+    border: 1px solid var(--nos-field);
+    background: #fff;
+  }
+  .settings-body > .tools-row + .settings-list {
+    padding-top: 0;
+    border-top: 1px solid var(--nos-field);
+  }
+  .settings-item {
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .settings-item + .settings-item {
+    border-top: 1px solid #ece9d8;
+  }
+  .settings-item-name {
+    font-size: var(--fs-md);
+    line-height: 17px;
+  }
+
+  /* On a white list the words alone read as a label: every action has its frame. */
+  .settings-body :is(.settings-list, .settings-model) .ui-btn[data-variant="ghost"] {
+    border-color: #003c74 !important;
+    background: var(--nos-push) !important;
+    &:hover {
+      background: var(--nos-face-in), var(--nos-ring-hot) !important;
+    }
+    &:focus-visible {
+      outline-offset: -4px;
+      background: var(--nos-face-in), var(--nos-ring-default) !important;
+    }
+    &:active {
+      background: var(--nos-push-down) !important;
+    }
+    &:disabled {
+      border-color: var(--nos-off-line) !important;
+      background: var(--nos-off-face) !important;
+    }
+  }
+
+  /* What was found ------------------------------------------------------------------------- */
+  .settings-tags:has(> .settings-tag) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+    gap: 6px 12px;
+  }
+  .settings-tag {
+    height: 17px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #000;
+    font-size: var(--fs-md);
+    gap: 5px;
+  }
+  .settings-tag::before {
+    width: 13px;
+    height: 13px;
+    border-radius: 0;
+    background: var(--set-tick);
+  }
+  .settings-tag[data-off] {
+    color: var(--set-off);
+  }
+  .settings-tag[data-off]::before {
+    border: 0;
+    background: var(--set-cross);
+  }
+  .settings-version {
+    position: relative;
+    padding: 13px 11px 9px;
+    border-color: var(--nos-group);
+    border-radius: 4px;
+    background: none;
+  }
+  .settings-version > span {
+    position: absolute;
+    top: -8px;
+    left: 8px;
+    padding: 0 4px;
+    background: var(--nos-face);
+    color: var(--nos-group-title);
+    font-size: var(--fs-md);
+    line-height: 15px;
+  }
+  .settings-version > strong {
+    font-size: var(--fs-md);
+    line-height: 16px;
+  }
+  .settings-sites {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0;
+    min-height: 80px;
+    padding: 3px 0;
+    border-color: var(--nos-field);
+    border-radius: 0;
+    background: #fff;
+  }
+  /* A list box: four lines at least, or one name alone passes for a second field. */
+  .settings-sites > span {
+    display: block;
+    height: 18px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: #000;
+    line-height: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .settings-sites > span:hover {
+    background: var(--nos-select);
+    color: #fff;
+  }
+
+  /* Command window for the engines' answer, a text file for the report. */
+  .settings-pre {
+    border-color: var(--nos-field);
+    border-radius: 0;
+    background: #fff;
+    color: #000;
+    font: 12px/16px "Lucida Console", "Courier New", monospace;
+  }
+  #diagnostic-output {
+    border: 1px solid;
+    border-color: #6f6d62 #fff #fff #6f6d62;
+    background: #000;
+    color: #c0c0c0;
+  }
+
+  /* A warning in the page: the yellow note with the big sign. */
+  .settings-alert {
+    align-items: center;
+    min-height: 54px;
+    padding: 10px 12px 10px 54px;
+    border: 1px solid #000;
+    border-radius: 0;
+    background: var(--dl-icon-warn) 11px 10px / 32px no-repeat, var(--nos-tip);
+    color: #000;
+    line-height: 16px;
+  }
+  .settings-alert > svg {
+    display: none;
+  }
+  .settings-alert strong {
+    color: #000 !important;
+  }
+
+  /* Maintenance ----------------------------------------------------------------------------- */
+  .settings-body .ui-disclosure-summary {
+    min-height: 25px;
+    padding: 0 3px 0 10px;
+    border-radius: 4px 4px 0 0;
+    background: var(--dl-pane-head);
+    color: var(--dl-pane-text);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+  }
+  .settings-body .ui-disclosure-body:not([hidden]) {
+    padding: 11px;
+    border: 1px solid #fff;
+    border-top: 0;
+    background: var(--dl-pane-body);
+  }
+  .settings-usage {
+    gap: 3px;
+  }
+  .settings-usage > span {
+    padding: 1px 7px 2px;
+    border: 1px solid;
+    border-color: #aca899 #fff #fff #aca899;
+    color: #000;
+  }
+
+  .settings-model {
+    color: #000;
+  }
+  .settings-model > span:first-child {
+    min-width: 128px;
+  }
+
+  /* Backup and shortcuts -------------------------------------------------------------------- */
+  .settings-body .tools-row {
+    gap: 10px;
+  }
+  .settings-body .tools-row small {
+    font-size: var(--fs-xs);
+    line-height: 14px;
+  }
+  .settings-body .tools-row > span > small {
+    display: block;
+    margin-bottom: 8px;
+  }
+  .settings-body .tools-row .tools-row {
+    position: relative;
+    margin-top: 8px;
+    padding: 15px 11px 11px;
+    border: 1px solid var(--nos-group);
+    border-radius: 4px;
+  }
+  .settings-body .tools-row .tools-row > b {
+    position: absolute;
+    top: -8px;
+    left: 8px;
+    padding: 0 4px;
+    background: var(--nos-face);
+    color: var(--nos-group-title);
+    font-size: var(--fs-md);
+    font-weight: 400;
+    line-height: 15px;
+  }
+  .settings-body .backup-diff > .ui-disclosure-body {
+    gap: 0;
+    padding: 4px 11px;
+  }
+  .settings-body .backup-diff > .ui-disclosure-body > div {
+    gap: 2px;
+    padding: 6px 0;
+    border-color: #c6d3f7;
+  }
+  .settings-body .backup-diff > .ui-disclosure-body > div:last-child {
+    border: 0;
+  }
+  .shortcut-settings .ui-disclosure-body > label {
+    margin-block: 0;
+  }
+  .shortcut-settings .ui-disclosure-body > label > input[data-bind] {
+    height: 24px;
+    background: #fff;
+    cursor: default;
+  }
+  .shortcut-settings .ui-disclosure-body > .ui-btn {
+    align-self: flex-start;
+  }
+
+  /* Themes: a folder of pictures, seen as thumbnails ----------------------------------------- */
+  .theme-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px 4px;
+    padding: 11px 7px 6px;
+    border: 1px solid var(--nos-field);
+    background: #fff;
+  }
+  .theme-card.ui-card:is(*, :hover, [aria-pressed="true"]) {
+    align-items: center;
+    gap: 7px;
+    padding: 5px;
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+  .theme-swatch {
+    box-sizing: border-box;
+    width: 100%;
+    height: 76px;
+    border: 5px solid #fff;
+    border-radius: 0;
+    background-clip: padding-box !important;
+    box-shadow: 0 0 0 1px #aca899;
+  }
+  .theme-card:hover:not(:disabled) .theme-swatch {
+    box-shadow: 0 0 0 1px var(--nos-select);
+  }
+  .theme-card[aria-pressed="true"] .theme-swatch {
+    box-shadow: 0 0 0 3px var(--nos-select);
+  }
+  .theme-name {
+    max-width: 100%;
+    min-height: 0;
+    padding: 0 4px 1px;
+    font-size: var(--fs-md);
+    font-weight: 400;
+    line-height: 15px;
+  }
+  .theme-card[aria-pressed="true"] .theme-name {
+    background: var(--nos-select);
+    color: #fff;
+  }
+  .theme-card:focus-visible {
+    outline: none;
+  }
+  .theme-card:focus-visible .theme-name {
+    outline: 1px dotted #000;
+    outline-offset: 1px;
+  }
+  /* The mark of the printer in use: over the corner of the picture. */
+  .theme-card .ui-card-mark {
+    top: 0;
+    right: auto;
+    bottom: auto;
+    left: 0;
+    box-shadow: 0 0 0 1px #fff;
+  }
+  @media (max-width: 1000px) {
+    .settings-field-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .theme-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* The note of a check box starts under its words. */
+  .natal-setting small {
+    padding-left: 18px;
+    color: #333;
+  }
+}

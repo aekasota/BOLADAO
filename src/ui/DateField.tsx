@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { CalendarDays, Clock3, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import { CalendarDays, Clock3, ChevronLeft, ChevronRight, Minus, Plus } from "./icons";
 import {
   DateKind,
   DateLang,

@@ -35,6 +35,19 @@ describe("string of lights", () => {
     }
   });
 
+  it("hangs the same string lower when asked, wire and bulbs together", () => {
+    const top = garland(1120);
+    const low = garland(1120, 58);
+    expect(top.y).toBe(ANCHOR_Y);
+    expect(low.y).toBe(ANCHOR_Y + 58);
+    low.spans.forEach((s, i) => expect(s).toEqual({ ...top.spans[i], cy: top.spans[i].cy + 58 }));
+    low.bulbs.forEach((b, i) => {
+      expect(b.x).toBe(top.bulbs[i].x);
+      expect(b.wireY).toBeCloseTo(top.bulbs[i].wireY + 58, 6);
+      expect(b.gy).toBeCloseTo(top.bulbs[i].gy + 58, 6);
+    });
+  });
+
   it("breathes slowly between 0.72 and 1, as a wave along the string", () => {
     let low = 1;
     let high = 0;

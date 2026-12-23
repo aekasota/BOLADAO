@@ -324,6 +324,7 @@ export const es: Messages = {
         acido: "Ácido",
         cobalto: "Cobalto",
         breu: "Breu",
+        nostalgia: "Nostalgia",
       },
       intensity: "Intensidad del fondo Op-Art",
       density: "Densidad de las franjas topográficas",

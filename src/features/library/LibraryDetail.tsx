@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Activity, Copy, ExternalLink, FolderOpen, ListX, RefreshCw, Rss, Trash2, Wrench } from "lucide-react";
+import { Activity, Copy, ExternalLink, FolderOpen, ListX, RefreshCw, Rss, Trash2, Wrench } from "../../ui/icons";
 import { copyFrom } from "../../lib/clipboard";
 import { api, type LibraryEntry } from "../../lib/ipc";
 import { formatDuration } from "../../lib/format";

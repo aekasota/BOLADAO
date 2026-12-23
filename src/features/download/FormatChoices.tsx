@@ -1,5 +1,5 @@
 import React from "react";
-import { Clock, Film, Music } from "lucide-react";
+import { Clock, Film, Music } from "../../ui/icons";
 import type { AudioFormat, DownloadSpec, MediaMode, ProbeResult, VideoProfile, WavBitDepth } from "../../lib/ipc";
 import { formatDecimal, LOCALE, useLang, useT } from "../../i18n";
 import { Button, Chip, Segmented } from "../../ui/Primitives";

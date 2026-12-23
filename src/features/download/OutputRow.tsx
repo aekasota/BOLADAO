@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pencil, RotateCcw } from "lucide-react";
+import { Pencil, RotateCcw } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { Button, PathPreview, Popover, Tooltip } from "../../ui/Primitives";
 import { Metadata } from "../studio/Metadata";

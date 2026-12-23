@@ -15,7 +15,7 @@ import {
   Scissors,
   Undo2,
   X,
-} from "lucide-react";
+} from "../../ui/icons";
 import { Button, Disclosure, NumberField, StableLabel, TimeField, Toggle, Tooltip, TooltipKey } from "../../ui/Primitives";
 import { DateField } from "../../ui/DateField";
 import type { Delivery } from "../../lib/ipc";

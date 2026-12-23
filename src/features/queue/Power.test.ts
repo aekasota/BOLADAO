@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { advance, step, type PowerState } from "./Power";
+import { advance, settle, step, type PowerState } from "./Power";
 
 // The rules of power.rs `tick_power`: a hold keeps the plan without a countdown (-2); without
 // it the window must be on screen; -1 while jobs run; then 60..0.
@@ -96,4 +96,30 @@ it("com a janela oculta ou em jogo, adia e pede confirmação em vez de cancelar
   expect(advance(confirmed, [done], 140000, false, true)).toMatchObject({ held: true, deadline: undefined });
   // A conflict still cancels.
   expect(advance(held, [done], 1000, true, true).result).toBe("cancel");
+});
+
+it("fila que termina longe da tela só conta depois da confirmação, em consultas seguidas", async () => {
+  const job = (state: string) => [{ id: "a", state }] as unknown as Job[];
+  // The backend: held while asked to, -1 while jobs run, then a countdown.
+  const tick = (finished: boolean) => async (args: { hold: boolean }) => (args.hold ? -2 : finished ? 60 : -1);
+  let plan = { action: "off", id: "p", ids: ["a"], known: ["a"], seconds: 60 } as PowerState;
+  const poll = async (state: string, isAway: boolean, during?: () => void) => {
+    const current = plan;
+    const next = await step(current, job(state), 0, { blocked: false, away: isAway }, tick(state === "done"));
+    during?.();
+    plan = settle(current, plan, next);
+  };
+
+  await poll("downloading", false);
+  await poll("done", true);
+  expect(plan.held).toBe(true);
+  // Back at the screen: still no countdown until the person confirms.
+  await poll("done", false);
+  expect(plan.held).toBe(true);
+  expect(plan.deadline).toBeUndefined();
+  // Confirmed in the middle of a poll: the late held answer does not undo it.
+  await poll("done", false, () => (plan = { ...plan, held: false }));
+  expect(plan.held).toBe(false);
+  await poll("done", false);
+  expect(plan.deadline).toBeDefined();
 });

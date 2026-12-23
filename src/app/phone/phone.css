@@ -1016,7 +1016,7 @@
   min-height: 36px;
   max-height: 112px;
   padding: 8px 12px;
-  /* Field border with 3:1 contrast in the five themes. */
+  /* Field border with 3:1 contrast in every theme. */
   border: 1px solid var(--field-line, var(--track));
   border-radius: var(--radius-input);
   background: var(--surface-2);

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { ImagePlus, RotateCcw, X } from "lucide-react";
+import { ImagePlus, RotateCcw, X } from "../../ui/icons";
 import { useWords } from "../../i18n/words";
 import { Button, Slider, Tooltip } from "../../ui/Primitives";
 import { emptyTags } from "./metadataModel";

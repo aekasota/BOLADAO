@@ -1,0 +1,427 @@
+/* The player: a blue shell with silver corners around a black screen, metal buttons and a lit green
+   tube for the time. The selectors repeat those of transport.css to win over them. */
+[data-theme="nostalgia"] {
+  .transport {
+    --rail: 8px;
+    --knob: 17px;
+    --metal: radial-gradient(ellipse 64% 40% at 50% 17%, #fff 35%, transparent), linear-gradient(180deg, #f3f6fe 0, #d5ddf2 44%, #a3b3da 57%, #c9d5f0 100%);
+    --metal-down: linear-gradient(180deg, #7f92c4 0, #a9b8de 40%, #cbd6f0 100%);
+    --lit: radial-gradient(ellipse 70% 42% at 50% 15%, rgba(255, 255, 255, 0.9), transparent), radial-gradient(circle at 50% 92%, #58b4ff 0, #1b5fe0 52%, #0b3aa8 100%);
+    --tube: linear-gradient(180deg, #0f3a1c 0, #22703a 60%, #3c9a57 100%);
+    --shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 17'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='1'%3E%3Cstop stop-color='%23fff'/%3E%3Cstop offset='.55' stop-color='%23dfe5f5'/%3E%3Cstop offset='1' stop-color='%238f9fc8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2.5.5h6q2 0 2 2v8.300L5.500 16.300.500 10.800V2.500q0-2 2-2z' fill='url(%23a)' stroke='%23142d70'/%3E%3Cpath d='M1.700 10.300V2.600q0-.9.9-.9h5.800' fill='none' stroke='%23fff'/%3E%3C/svg%3E");
+    --shell: linear-gradient(180deg, #ffffff 0, #d3d5e0 2px, #9fa3b8 6px, #6f86cf 7px, #5570c2 60%, #4759ad 100%);
+    border: 1px solid #14286b;
+    border-radius: 9px 9px 6px 6px;
+    color: #fff;
+    background: var(--shell);
+    box-shadow: inset 1px 0 rgba(255, 255, 255, 0.4), inset -1px 0 rgba(255, 255, 255, 0.25), 1px 2px 5px rgba(0, 0, 0, 0.35);
+  }
+  .transport:focus-visible {
+    outline: 1px dotted #fff;
+    outline-offset: -3px;
+  }
+
+  /* Screen */
+  .transport .transport-art {
+    margin: 7px 6px 0;
+    padding: 5px 9px 5px;
+    border: 1px solid #0c173f;
+    border-bottom: 0;
+    background: #000;
+  }
+  .transport .transport-cover {
+    order: 1;
+    width: 34px;
+    height: 34px;
+    margin-left: auto;
+    border: 1px solid #5c6683;
+    border-radius: 0;
+  }
+  .transport svg.transport-cover {
+    padding: 0;
+    border-color: transparent;
+    background: none;
+  }
+  .transport .transport-title {
+    color: #fff;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 20px;
+  }
+  /* Beside the cover a common name does not fit in one line. */
+  .library-player .transport .transport-title {
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .transport .transport-detail {
+    color: #c7d2ef;
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .transport:not(:has(.nos-visual)) .transport-art {
+    border-bottom: 1px solid #0c173f;
+    border-radius: 0 0 9px 9px;
+  }
+  .transport .transport-video {
+    width: calc(100% - 12px);
+    margin: 7px 6px 0;
+    border: 1px solid #0c173f;
+    border-radius: 0 0 9px 9px;
+    background: #000;
+  }
+  .nos-visual {
+    min-width: 0;
+    margin: 0 6px;
+    border: 1px solid #0c173f;
+    border-top: 0;
+    border-radius: 0 0 9px 9px;
+    overflow: hidden;
+    background: #000;
+  }
+  .nos-visual-screen {
+    /* --room: what the panel has left over for it, with the whole player above the fold (Visualizer.tsx). */
+    height: clamp(32px, min(47vh - 193px, var(--room, 100vh) - var(--notice, 0px)), 236px);
+    overflow: hidden;
+    user-select: none;
+  }
+  .nos-visual-screen canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .nos-visual-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 7px;
+    border-top: 1px solid #2c2f3a;
+    color: #fff;
+    font-size: 11px;
+  }
+  .nos-visual-name {
+    flex: 1;
+    min-width: 0;
+    margin-left: 3px;
+    overflow: hidden;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nos-visual-clock {
+    margin-right: 3px;
+    color: #2dff2d;
+    font-variant-numeric: tabular-nums;
+  }
+  .nos-visual .nos-visual-btn {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #2a2c33;
+    border-radius: 50%;
+    color: #fff;
+    background: radial-gradient(circle at 36% 26%, #f4f5f8 0, #b4b7c1 34%, #7b7f8c 68%, #4d505b 100%);
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.35);
+    cursor: default;
+  }
+  /* A larger target than the drawing. */
+  .nos-visual .nos-visual-btn::after {
+    content: "";
+    position: absolute;
+    inset: -4px -3px;
+  }
+  .nos-visual .nos-visual-btn svg {
+    width: 9px;
+    height: 9px;
+    fill: #fff;
+    filter: drop-shadow(0 0 0.6px #22242b) drop-shadow(0 0.5px 0.4px #22242b);
+  }
+  .nos-visual .nos-visual-btn:hover {
+    background: radial-gradient(circle at 36% 26%, #fff 0, #a9c8ff 34%, #3f7ce8 70%, #173f9c 100%);
+  }
+  .nos-visual .nos-visual-btn:active {
+    background: radial-gradient(circle at 50% 80%, #8fb8ff 0, #2e63c9 50%, #12307c 100%);
+  }
+  .nos-visual .nos-visual-btn:focus-visible {
+    outline: 1px dotted #fff;
+    outline-offset: 1px;
+  }
+
+  /* Controls, between two silver corners */
+  .transport .transport-bar {
+    --corners:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 40'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='.35' y2='1'%3E%3Cstop stop-color='%23fdfdff'/%3E%3Cstop offset='.5' stop-color='%23c3c6d5'/%3E%3Cstop offset='1' stop-color='%238b8fa8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 4c15 0 22 8 30 19s15 15 30 17H0z' fill='url(%23a)'/%3E%3Cpath d='M0 3.500c15 0 22 8 30 19s15 15 30 17' fill='none' stroke='%2330438f'/%3E%3Cpath d='M0 4.600c15 0 21.500 8 29.500 19s14 14.500 27 16.300' fill='none' stroke='%23fff'/%3E%3C/svg%3E") left bottom / 60px 40px no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 40'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='1' x2='.65' y2='1'%3E%3Cstop stop-color='%23fdfdff'/%3E%3Cstop offset='.5' stop-color='%23c3c6d5'/%3E%3Cstop offset='1' stop-color='%238b8fa8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='matrix(-1 0 0 1 60 0)'%3E%3Cpath d='M0 4c15 0 22 8 30 19s15 15 30 17H0z' fill='url(%23a)'/%3E%3Cpath d='M0 3.500c15 0 22 8 30 19s15 15 30 17' fill='none' stroke='%2330438f'/%3E%3Cpath d='M0 4.600c15 0 21.500 8 29.500 19s14 14.500 27 16.300' fill='none' stroke='%23fff'/%3E%3C/g%3E%3C/svg%3E") right bottom / 60px 40px no-repeat;
+    --sheen: linear-gradient(180deg, rgba(158, 186, 255, 0.75) 0, rgba(158, 186, 255, 0.18) 4px, transparent 10px);
+    gap: 2px;
+    padding: 5px 9px 8px;
+    background: var(--corners), var(--sheen);
+  }
+  /* The second row reaches the sides: the corners shrink out of its way. */
+  .transport:not(.is-expanded) .transport-bar:has(.transport-extra) {
+    --corners:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 18'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='.35' y2='1'%3E%3Cstop stop-color='%23fdfdff'/%3E%3Cstop offset='.5' stop-color='%23c3c6d5'/%3E%3Cstop offset='1' stop-color='%238b8fa8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 1c6.500 0 9.800 3.500 13 8.200S20 17 26 18H0z' fill='url(%23a)'/%3E%3Cpath d='M0 .500c6.500 0 9.800 3.500 13 8.200S20 16.500 26 17.500' fill='none' stroke='%2330438f'/%3E%3Cpath d='M0 1.600c6 0 9.200 3.300 12.400 8s6.200 6.800 10.600 7.600' fill='none' stroke='%23fff'/%3E%3C/svg%3E") left bottom / 26px 18px no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 18'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='.35' y2='1'%3E%3Cstop stop-color='%23fdfdff'/%3E%3Cstop offset='.5' stop-color='%23c3c6d5'/%3E%3Cstop offset='1' stop-color='%238b8fa8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='matrix(-1 0 0 1 26 0)'%3E%3Cpath d='M0 1c6.500 0 9.800 3.500 13 8.200S20 17 26 18H0z' fill='url(%23a)'/%3E%3Cpath d='M0 .500c6.500 0 9.800 3.500 13 8.200S20 16.500 26 17.500' fill='none' stroke='%2330438f'/%3E%3Cpath d='M0 1.600c6 0 9.200 3.300 12.400 8s6.200 6.800 10.600 7.600' fill='none' stroke='%23fff'/%3E%3C/g%3E%3C/svg%3E") right bottom / 26px 18px no-repeat;
+  }
+  .transport .transport-clock {
+    color: #fff;
+    font-size: 11px;
+    text-shadow: 0 1px 1px #1c2f73;
+  }
+  /* The wave runs inside the tube: the empty tube below it, the light of the time above. */
+  .transport .transport-track:has(.transport-wave) {
+    --rail: 12px;
+  }
+  .transport .transport-track:has(.transport-wave)::before {
+    content: "";
+    position: absolute;
+    inset: calc(50% - var(--rail) / 2) 0;
+    border: 1px solid #14286b;
+    border-radius: 4px;
+    background: var(--tube);
+    box-shadow: 0 1px rgba(255, 255, 255, 0.35);
+  }
+  .transport .transport-wave {
+    inset: calc(50% - var(--rail) / 2 + 1px) 1px;
+    border-radius: 3px;
+    background: #7dff76;
+    opacity: 0.6;
+  }
+
+  .transport .transport-bar .transport-btn {
+    position: relative;
+    isolation: isolate;
+    border: 0;
+    color: #132c6e;
+    background: none;
+    font-size: 11px;
+    cursor: default;
+    transition: none;
+  }
+  .transport .transport-bar .transport-btn::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    z-index: -1;
+    border: 1px solid #1d337a;
+    border-radius: inherit;
+    background: var(--metal);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 1px rgba(255, 255, 255, 0.35), 0 1px 3px rgba(8, 18, 66, 0.6);
+  }
+  .transport .transport-bar .transport-btn:is(:hover, :active, [aria-expanded], [aria-pressed]):not(:disabled) {
+    background: none;
+  }
+  .transport .transport-bar .transport-btn:hover:not(:disabled)::before {
+    filter: brightness(1.06);
+    box-shadow: inset 0 0 0 1px #fff, 0 0 5px 1px #bfe0ff;
+  }
+  .transport .transport-bar .transport-btn:active:not(:disabled)::before {
+    background: var(--metal-down);
+    box-shadow: inset 0 1px 3px rgba(8, 18, 66, 0.6);
+  }
+  .transport .transport-bar .transport-btn:is([aria-expanded="true"], [aria-pressed="true"]):not(:disabled) {
+    color: #fff;
+  }
+  .transport .transport-bar .transport-btn:is([aria-expanded="true"], [aria-pressed="true"]):not(:disabled)::before {
+    background: var(--lit);
+  }
+  .transport .transport-bar .transport-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+  .transport .transport-bar .transport-btn:active:not(:disabled) svg {
+    translate: 0 1px;
+  }
+  .transport .transport-bar .transport-btn:disabled {
+    opacity: 0.5;
+  }
+  .transport .transport-bar .transport-btn:focus-visible {
+    outline: 1px dotted #0b1f57;
+    outline-offset: -6px;
+  }
+  .transport .transport-bar .transport-btn.transport-play {
+    width: 44px;
+    height: 44px;
+    margin: 0 1px;
+    color: #fff;
+  }
+  .transport .transport-bar .transport-play::before {
+    inset: 1px;
+  }
+  .transport .transport-bar .transport-play::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    z-index: -1;
+    border: 1px solid #0c2f86;
+    border-radius: 50%;
+    background: var(--lit);
+  }
+  .transport .transport-bar .transport-play:hover:not(:disabled)::after {
+    filter: brightness(1.13);
+  }
+  .transport .transport-bar .transport-play:active:not(:disabled)::after {
+    background: radial-gradient(circle at 50% 92%, #4d9ff0 0, #164fbd 52%, #08297c 100%);
+  }
+  .transport .transport-bar .transport-play svg {
+    width: 19px;
+    height: 19px;
+    filter: drop-shadow(0 1px 1px rgba(4, 18, 70, 0.7));
+  }
+  .transport .transport-bar .transport-play:focus-visible {
+    outline-color: #fff;
+    outline-offset: -8px;
+  }
+  .transport .transport-bar .transport-rate {
+    width: 46px;
+    border-radius: 16px;
+  }
+  .transport .transport-bar .transport-rate::before {
+    inset: 5px 2px;
+  }
+
+  /* Time and volume */
+  .transport .transport-bar .transport-range {
+    height: 22px;
+    cursor: default;
+  }
+  .transport .transport-range::-webkit-slider-runnable-track {
+    box-sizing: border-box;
+    border: 1px solid #14286b;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #e3ffdc 0, #6fec62 28%, #23b526 62%, #58dc50 100%) left / var(--progress, 0%) 100% no-repeat, var(--tube);
+    box-shadow: 0 1px rgba(255, 255, 255, 0.35);
+  }
+  .transport .transport-wave + .transport-range::-webkit-slider-runnable-track {
+    border-color: transparent;
+    background: linear-gradient(180deg, rgba(227, 255, 220, 0.85) 0, rgba(111, 236, 98, 0.8) 28%, rgba(35, 181, 38, 0.72) 62%, rgba(88, 220, 80, 0.8) 100%) left / var(--progress, 0%) 100% no-repeat padding-box;
+    box-shadow: none;
+  }
+  .transport .transport-range::-webkit-slider-thumb {
+    width: 11px;
+    height: 17px;
+    margin-top: calc((var(--rail) - 2px - 16px) / 2);
+    border: 0;
+    border-radius: 0;
+    background: var(--shield) center / 11px 17px no-repeat;
+    filter: drop-shadow(0 1px 1px rgba(8, 18, 66, 0.55));
+  }
+  .transport .transport-range:hover:not(:disabled)::-webkit-slider-thumb {
+    filter: brightness(1.05) drop-shadow(0 0 2px #c9e6ff);
+  }
+  .transport .transport-range:disabled::-webkit-slider-thumb {
+    background: var(--shield) center / 11px 17px no-repeat;
+    opacity: 0.6;
+  }
+  .transport .transport-bar .transport-range:focus-visible {
+    outline: 1px dotted #fff;
+    outline-offset: 0;
+  }
+  .transport .transport-alert {
+    margin: 2px 26px 0;
+    padding: 2px 8px;
+    border: 1px solid #0c173f;
+    color: #ffe45c;
+    background: #000;
+  }
+
+  /* What the player says below itself, with the icon of the Library's warnings when it has a question */
+  .library-player > .st-line {
+    color: #000;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .library-player > .st-line:has(> small) {
+    min-height: 32px;
+    padding-left: 44px;
+    background: var(--lib-warn) 0 0 / 32px no-repeat;
+  }
+  .library-player > .st-line > small {
+    flex: 1 1 100%;
+    font-size: inherit;
+  }
+  .library-player:has(> .st-line > small) {
+    --notice: 60px;
+  }
+
+  /* In a short window the controls of a video stay in view too: the picture gives way, and what still
+     does not fit slides under them. */
+  @media (min-width: 861px) {
+    .library-player .transport:not(.is-expanded):has(.transport-video:not([data-sound="true"])) {
+      overflow: clip;
+    }
+    .library-player .transport:not(.is-expanded):has(.transport-video:not([data-sound="true"])) .transport-bar {
+      position: sticky;
+      /* Past the padding of the panel, which the browser counts in. */
+      bottom: -13px;
+      background: var(--corners), var(--sheen), linear-gradient(180deg, #5368b9 0, #485aae 100%);
+    }
+  }
+  @media (max-height: 700px) {
+    .library-player .transport:not(.is-expanded) .transport-art {
+      padding-block: 3px 4px;
+    }
+    .library-player .transport:not(.is-expanded) .transport-title {
+      font-size: 14px;
+      line-height: 17px;
+    }
+    .library-player .transport:not(.is-expanded):has(.transport-extra) .transport-title {
+      -webkit-line-clamp: 1;
+    }
+    .library-player .transport:not(.is-expanded) .transport-bar {
+      padding-block: 3px 5px;
+    }
+  }
+  @media (max-height: 700px) and (min-width: 861px) {
+    .library-player .transport:not(.is-expanded):has(.transport-extra) .transport-video {
+      max-height: calc(100vh - 504px);
+    }
+  }
+
+  /* Full screen */
+  /* The panels around the player are layers of their own, under the bars of the window. */
+  :is(.lib-tab, .lib-detail):has(.transport.is-expanded) {
+    z-index: 9999;
+  }
+  .transport.is-expanded {
+    border: 0;
+    border-radius: 0;
+    background: var(--shell);
+  }
+  .transport.is-expanded:has(.nos-visual) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .transport.is-expanded > .transport-video {
+    width: 100%;
+    margin: 0;
+    border: 0;
+  }
+  .transport.is-expanded .nos-visual {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+  .transport.is-expanded .nos-visual-screen {
+    height: auto;
+    min-height: 0;
+  }
+  .transport.is-expanded .transport-title {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .transport.is-expanded .transport-bar {
+    padding: 5px 9px 9px;
+    border-top: 0;
+    background: var(--corners), var(--sheen);
+  }
+}

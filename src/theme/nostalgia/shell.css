@@ -1,0 +1,570 @@
+/* The gradients of the title bar, the task bar and the Start menu start from winXP (github.com/ShizukuIchi/winXP, MIT):
+   notice in README.md, "Licença e créditos". */
+/* Title bar, tabs, task bar and the Start menu. */
+[data-theme="nostalgia"] {
+  /* The mark of the app: the small red screen with a white rim. */
+  --nos-logo: linear-gradient(160deg, #ff6a5c 0, #ee3030 45%, #d01818);
+  --nos-caption: linear-gradient(180deg, #0058ee 0, #3593ff 4%, #288eff 6%, #127dff 8%, #036ffc 10%, #0262ee 14%, #0057e5 20%, #0054e3 24%, #0055eb 56%, #005bf5 66%, #026afe 76%, #0062ef 86%, #0052d6 92%, #0040ab 94%, #003092);
+  --nos-caption-off: linear-gradient(180deg, #7697e7 0, #7e9ee3 3%, #94afe8 6%, #97b4e9 8%, #82a5e4 14%, #7c9fe2 17%, #7996de 25%, #7b99e1 56%, #82a9e9 81%, #80a5e7 89%, #7b96e1 94%, #7a93df 97%, #6a80c4);
+
+  /* What the Christmas layer paints on the title bar and the task bar. */
+  --snow-shade: #cbd9ef;
+  --snow-flake: #fff;
+  --natal-wire: #3c5a86;
+  --natal-bulb: #ffe08a;
+  --natal-bulb-edge: rgba(20, 30, 70, 0.55);
+  --natal-glow: rgba(255, 214, 120, 0.45);
+  --natal-ink: #fff3c4;
+  --natal-hat: #d9252b;
+  --natal-fur: #fff;
+  --natal-fur-edge: transparent;
+
+  .notch-ear,
+  .notch-top-rim,
+  .notch-dock::after,
+  .brand-pill-bg-mask,
+  .status-sep {
+    display: none;
+  }
+
+  /* Title bar: 30 px, then the strip of the tabs. */
+  .notch-header-shell {
+    height: 62px;
+    border-bottom: 1px solid #919b9c;
+    background: linear-gradient(var(--nos-face), var(--nos-face)) 0 30px / 100% 32px no-repeat;
+  }
+  /* The top edge of the page: the chosen tab opens into it. */
+  .notch-header-shell::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 4px;
+    border-top: 1px solid #919b9c;
+    background: #fcfcfe;
+    pointer-events: none;
+  }
+  .notch-header-shell::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 30px;
+    border-radius: 8px 8px 0 0;
+    background: var(--nos-caption);
+    pointer-events: none;
+  }
+  .notch-header-shell[data-maximized]::before {
+    border-radius: 0;
+  }
+  &[data-nos-away] .notch-header-shell::before {
+    background: var(--nos-caption-off);
+  }
+  .brand-corner-pill {
+    top: 0;
+    left: 0;
+    height: 30px;
+    gap: 6px;
+    padding: 0 12px 0 8px;
+    border: 0;
+    border-radius: 0;
+    color: #fff;
+  }
+  .brand-word {
+    color: #fff;
+    padding-top: 1px;
+    font: bold 13px/18px var(--nos-title-font);
+    letter-spacing: 0;
+    text-shadow: 1px 1px 1px var(--nos-title-shade);
+  }
+  /* The Christmas hat, cut for the smaller letters: it rests on the B and stays off the mark. */
+  --natal-hat-y: -9px;
+  .brand-word::before,
+  .brand-word::after {
+    scale: 0.86;
+  }
+  .brand-hole-badge,
+  .nos-logo {
+    flex: none;
+    width: 19px;
+    height: 14px;
+    border: 2px solid #fff;
+    border-radius: 3px;
+    background: var(--nos-logo);
+    box-shadow: 0 1px 1px rgba(0, 0, 40, 0.35);
+  }
+
+  /* Caption buttons. The glyphs are drawn here, on the 19 px inside the white rim. */
+  .window-controls-pill {
+    top: 5px;
+    right: 6px;
+    height: 21px;
+    gap: 2px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .win-ctrl-btn,
+  .win-ctrl-btn:hover {
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath shape-rendering='crispEdges' fill='%23fff' d='M4 12h7v3H4z'/%3E%3C/svg%3E");
+    position: relative;
+    width: 21px;
+    height: 21px;
+    border: 1px solid #fff;
+    border-radius: 3px;
+    color: #fff;
+    background: linear-gradient(135deg, #94b6f8 0, #5b89ee 20%, #2a62e0 46%, #1f55d8 62%, #3f7cf3);
+    box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.3), inset -1px -1px 1px rgba(8, 36, 150, 0.6);
+    transition: none;
+  }
+  .win-ctrl-btn > svg {
+    display: none;
+  }
+  .win-ctrl-btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--glyph) center / 100% no-repeat;
+  }
+  .win-ctrl-btn:nth-child(2) {
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath shape-rendering='crispEdges' fill='%23fff' fill-rule='evenodd' d='M4 4h11v11H4zM5 7v7h9V7z'/%3E%3C/svg%3E");
+  }
+  .notch-header-shell[data-maximized] .win-ctrl-btn:nth-child(2) {
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath shape-rendering='crispEdges' fill='%23fff' fill-rule='evenodd' d='M7 3h9v8h-3v-1h2V5H8v1H7zM3 7h9v9H3zM4 9v6h7V9z'/%3E%3C/svg%3E");
+  }
+  .win-ctrl-btn:hover {
+    background: linear-gradient(135deg, #c3d8ff 0, #8ab0fc 20%, #5a90fa 46%, #4684f8 62%, #7fb0ff);
+    box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.45), inset -1px -1px 1px rgba(20, 62, 190, 0.55);
+  }
+  .win-ctrl-btn:active {
+    background: linear-gradient(135deg, #0f3291 0, #17429f 30%, #1d4db6 60%, #2a62d2);
+    box-shadow: inset 1px 1px 2px rgba(0, 10, 70, 0.7);
+  }
+  .win-ctrl-btn:active::before {
+    opacity: 0.75;
+  }
+  .win-ctrl-close,
+  .win-ctrl-close:hover {
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath stroke='%23fff' stroke-width='2.4' stroke-linecap='square' d='M5.5 5.5l8 8M13.5 5.5l-8 8'/%3E%3C/svg%3E");
+    background: linear-gradient(135deg, #f5b9a2 0, #ea8160 20%, #de5029 46%, #d14118 62%, #ea6d42);
+    box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.3), inset -1px -1px 1px rgba(125, 25, 0, 0.6);
+  }
+  .win-ctrl-close:hover {
+    background: linear-gradient(135deg, #ffd9ca 0, #ffa98d 20%, #fb7650 46%, #f3623a 62%, #ff9a76);
+    box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.45), inset -1px -1px 1px rgba(170, 45, 10, 0.55);
+  }
+  .win-ctrl-close:active {
+    background: linear-gradient(135deg, #7d1f05 0, #97290b 30%, #ae3511 60%, #c54a20);
+    box-shadow: inset 1px 1px 2px rgba(70, 8, 0, 0.7);
+  }
+  .win-ctrl-btn:focus-visible {
+    outline: 1px dotted #fff;
+    outline-offset: -4px;
+  }
+  /* Pale without the focus, which an open dialog also takes. */
+  &:is([data-nos-away], :has(> body > .st-dim)) .win-ctrl-btn:not(:hover) {
+    border-color: #dfe8fb;
+    background: linear-gradient(135deg, #c5d5f7 0, #9bb4ee 22%, #7898e4 50%, #7090e0 65%, #90adf0);
+    box-shadow: inset -1px -1px 1px rgba(60, 86, 170, 0.45);
+  }
+  &:is([data-nos-away], :has(> body > .st-dim)) .win-ctrl-close:not(:hover) {
+    background: linear-gradient(135deg, #ecccc4 0, #dba595 22%, #cb8170 50%, #c67866 65%, #dca08f);
+    box-shadow: inset -1px -1px 1px rgba(130, 60, 45, 0.45);
+  }
+
+  /* Tabs. The chosen one is 2 px bigger on three sides and covers the line of the page. */
+  .notch-dock {
+    position: absolute;
+    top: 30px;
+    left: 8px;
+    height: 28px;
+    align-items: flex-end;
+    gap: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    transform: none !important;
+  }
+  .notch-tab-btn {
+    height: 23px;
+    margin-right: -1px;
+    padding: 0 13px;
+    border: 1px solid #919b9c;
+    border-radius: 3px 3px 0 0;
+    color: #000 !important;
+    background: linear-gradient(#fff 0, #f8f8f5 45%, #ecebe4 88%, #dedbcd);
+    font: 400 12px/16px var(--font-sans);
+    letter-spacing: 0;
+    text-transform: none;
+    transition: none;
+  }
+  /* The sliding pill of the other themes. */
+  .notch-tab-btn > span:first-child:not(:only-child):empty {
+    display: none;
+  }
+  .notch-tab-btn::before {
+    content: none;
+    position: absolute;
+    inset: -1px -1px auto;
+    height: 3px;
+    border-top: 1px solid #e68b2c;
+    border-radius: 3px 3px 0 0;
+    background: #ffc73c;
+  }
+  .notch-tab-btn:is(:hover, [data-active="true"])::before {
+    content: "";
+  }
+  .notch-tab-btn[data-active="true"] {
+    z-index: 3;
+    height: 26px;
+    margin: 0 -3px 0 -2px;
+    padding: 3px 15px 1px;
+    border-bottom: 0;
+    background: #fcfcfe;
+    /* Covers the seam with the page at fractional screen scales. */
+    box-shadow: 0 1px #fcfcfe;
+  }
+  .notch-tab-btn:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -5px;
+  }
+
+  /* The count, like the small blue plates of the notification area. */
+  .tab-count {
+    --tab-count-h: 15px;
+    --tab-count-w: max(17px, calc(var(--n, 1) * 7px + 8px));
+    top: 0;
+    transition: none;
+  }
+  .tab-count-pill,
+  .tab-count[data-on] .tab-count-pill,
+  .tab-count[data-selected] .tab-count-pill {
+    border: 1px solid #1c3f94;
+    border-radius: 3px;
+    color: #fff;
+    background: linear-gradient(180deg, #6d9bf2 0, #3a6fdc 40%, #2456c4);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.35);
+    font: bold 11px/13px var(--font-sans);
+    transition: none;
+  }
+  .tab-count-digit {
+    top: 0;
+    line-height: 13px;
+  }
+
+  /* The link found in the clipboard: a balloon that points at the title bar. */
+  .clip-pill-wrap {
+    top: 80px;
+    right: 18px;
+  }
+  /* Under the bar of a degraded start, whose buttons stay free. */
+  .startup-notice ~ .clip-pill-wrap {
+    position: relative;
+    top: 8px;
+    align-self: flex-end;
+    height: 0;
+  }
+  .clip-pill-wrap .op-panel.clip-pill {
+    position: relative;
+    gap: 7px;
+    padding: 6px 6px 6px 10px;
+    overflow: visible;
+    border: 1px solid #000;
+    border-radius: 7px;
+    color: #000;
+    background: #ffffe1;
+    box-shadow: 2px 3px 4px rgba(0, 0, 0, 0.4);
+  }
+  .clip-pill-wrap .op-panel.clip-pill::after {
+    content: "";
+    position: absolute;
+    right: 26px;
+    bottom: 100%;
+    width: 19px;
+    height: 19px;
+    margin-bottom: -1px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath d='M1 19L17.5 1.5V19' fill='%23ffffe1' stroke='%23000'/%3E%3C/svg%3E");
+  }
+  /* No tail there: it would point at the button that closes the bar. */
+  .startup-notice ~ .clip-pill-wrap .op-panel.clip-pill::after {
+    content: none;
+  }
+  .clip-pill-main {
+    color: #003cb3;
+    font: 11px/16px var(--font-sans);
+    text-decoration: underline;
+  }
+  .clip-pill-close {
+    width: 20px;
+    height: 20px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: #000;
+  }
+  .clip-pill-close:hover {
+    border-color: #b5ae8a;
+    color: #000;
+    background: #f6f1c3;
+  }
+  :is(.clip-pill-main, .clip-pill-close):focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: 1px;
+  }
+
+  /* Task bar */
+  .status-bar {
+    height: 30px;
+    padding: 0;
+    gap: 12px;
+    border: 0;
+    color: #fff;
+    background: linear-gradient(180deg, #1f2f86 0, #3165c4 3%, #3682e5 6%, #4490e6 10%, #3883e5 12%, #2b71e0 15%, #2663da 18%, #235bd6 20%, #2258d5 23%, #2157d6 38%, #245ddb 54%, #2562df 86%, #245fdc 89%, #2158d4 92%, #1d4ec0 95%, #1941a5 98%);
+  }
+  .status-left {
+    align-self: stretch;
+    gap: 8px;
+  }
+  .status-speed {
+    min-width: 66px;
+    color: #fff;
+    font: bold 11px/16px var(--font-sans);
+    text-align: right;
+    text-shadow: 0 1px 1px rgba(0, 20, 90, 0.5);
+  }
+  /* The minute of speed, drawn as the graphs of the time: green on a black grid. */
+  .status-spark {
+    margin-top: 1px;
+    background: repeating-linear-gradient(90deg, transparent 0 7px, #00521f 7px 8px), repeating-linear-gradient(transparent 0 7px, #00521f 7px 8px), #000;
+    box-shadow: 0 0 0 1px #12307f, 1px 1px 0 1px rgba(255, 255, 255, 0.35);
+  }
+  .status-spark path,
+  .status-spark[data-idle] path {
+    stroke: #2bff3a;
+    stroke-width: 1.2;
+  }
+  /* The queue, as the pressed button of a running program. */
+  .status-center {
+    flex: 0 1 auto;
+    height: 23px;
+    margin: 1px auto 0;
+    padding: 0 12px 0 8px;
+    border-radius: 2px;
+    color: #fff;
+    background: linear-gradient(180deg, #1a479f 0, #1d4fb3 18%, #1f54bd 80%, #2560cc);
+    box-shadow: inset 1px 1px 1px rgba(0, 12, 70, 0.75), inset -1px -1px rgba(120, 165, 245, 0.35);
+    font: 11px/22px var(--font-sans);
+  }
+  .status-center::before {
+    content: "";
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 6px;
+    vertical-align: -3px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3ClinearGradient id='g' x2='.6' y2='1'%3E%3Cstop stop-color='%23c4f7a8'/%3E%3Cstop offset='.5' stop-color='%234cc22f'/%3E%3Cstop offset='1' stop-color='%231c7d12'/%3E%3C/linearGradient%3E%3Cpath fill='%23dbe4f4' stroke='%23415a94' d='M.5 8.5h3l1 2h5l1-2h3v5H.5z'/%3E%3Cpath fill='url(%23g)' stroke='%230f4f08' stroke-linejoin='round' d='M5 .5h4v4h2.6L7 9.5 2.4 4.500H5z'/%3E%3C/svg%3E") center / 100% no-repeat;
+  }
+
+  .nos-start-box {
+    position: relative;
+    display: flex;
+    align-self: stretch;
+    margin-right: 4px;
+  }
+  .nos-start {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 98px;
+    height: 30px;
+    padding: 0 16px 2px 10px;
+    border: 0;
+    border-radius: 0 13px 13px 0;
+    color: #fff;
+    background:
+      linear-gradient(90deg, rgba(20, 70, 20, 0.35) 0, transparent 8px),
+      radial-gradient(ellipse 14px 30px at 100% 50%, rgba(22, 74, 22, 0.75), transparent),
+      linear-gradient(180deg, #2f7a2f 0, #7cc476 5%, #6ab564 10%, #4a9a47 18%, #3c8d3b 30%, #398a39 52%, #3f973f 70%, #43a143 82%, #3a8f3a 90%, #2a712a 96%, #1e581e);
+    box-shadow: inset -2px 0 3px rgba(15, 60, 15, 0.55), 2px 0 5px rgba(0, 10, 60, 0.6);
+    clip-path: inset(0 -8px 0 0);
+    /* No bold: the synthetic one closes the dots of the letters. */
+    font: italic 400 21px/26px "Franklin Gothic Medium", "Nos Start", "Trebuchet MS", Tahoma, sans-serif;
+    text-shadow: 1px 2px 2px rgba(10, 45, 8, 0.85);
+    cursor: pointer;
+  }
+  .nos-start .nos-logo {
+    margin-top: 2px;
+    box-shadow: 1px 1px 2px rgba(10, 45, 8, 0.75);
+  }
+  .nos-start:hover {
+    background:
+      linear-gradient(90deg, rgba(20, 70, 20, 0.25) 0, transparent 8px),
+      radial-gradient(ellipse 14px 30px at 100% 50%, rgba(22, 80, 22, 0.6), transparent),
+      linear-gradient(180deg, #379037 0, #93dc8b 5%, #7fcd78 10%, #59b355 18%, #47a146 30%, #449e44 52%, #4aac4a 70%, #50b94d 82%, #449f44 90%, #318231 96%, #246a24);
+  }
+  .nos-start:active,
+  .nos-start[aria-expanded="true"] {
+    background:
+      linear-gradient(90deg, rgba(10, 45, 10, 0.5) 0, transparent 10px),
+      radial-gradient(ellipse 14px 30px at 100% 50%, rgba(10, 48, 10, 0.7), transparent),
+      linear-gradient(180deg, #1b4f1b 0, #2a6b2a 8%, #2f762f 30%, #327c32 65%, #378637 88%, #245f24);
+    box-shadow: inset 1px 2px 4px rgba(5, 35, 5, 0.75), 2px 0 5px rgba(0, 10, 60, 0.6);
+  }
+  .nos-start:focus-visible {
+    outline: 1px dotted #fff;
+    outline-offset: -5px;
+  }
+
+  /* Start menu */
+  .nos-menu {
+    position: absolute;
+    bottom: 30px;
+    left: 0;
+    width: 386px;
+    padding: 0 2px;
+    overflow: hidden;
+    border: 1px solid #1941a5;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    outline: 0;
+    color: #000;
+    background: #3a7ae0;
+    box-shadow: 3px 1px 5px rgba(0, 0, 0, 0.5);
+    font: 11px/14px var(--font-sans);
+    animation: nos-menu-up 0.16s cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  .nos-menu :where(span, b, small) {
+    color: inherit;
+  }
+  .nos-menu-top {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 64px;
+    margin: 0 -2px;
+    padding: 0 0 2px 8px;
+    color: #fff;
+    background: linear-gradient(180deg, #1868ce 0, #6aa8f5 2%, #2a78dc 5%, #0e60cb 14%, #0e60cb 22%, #1164cf 34%, #1b6cd3 48%, #2476dc 62%, #3482e3 78%, #428ee9 92%, #4791eb);
+    font: bold 16px/20px var(--nos-title-font);
+    text-shadow: 1px 1px 2px rgba(0, 16, 80, 0.8);
+  }
+  .nos-menu-top::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: linear-gradient(90deg, #4791eb, #f3933a 30%, #f6a04e 50%, #f3933a 70%, #4791eb);
+  }
+  .nos-avatar {
+    box-sizing: content-box;
+    border: 2px solid #dfeafc;
+    border-radius: 4px;
+    box-shadow: 1px 1px 3px rgba(0, 16, 80, 0.6);
+  }
+  .nos-menu-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .nos-menu-left {
+    padding: 7px 4px;
+    background: #fff;
+  }
+  .nos-menu-right {
+    padding: 7px 4px;
+    border-left: 1px solid #95bdee;
+    color: #0a246a;
+    background: #d3e5fa;
+  }
+  .nos-menu [role="menuitem"] {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    border: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: default;
+  }
+  .nos-menu [role="menuitem"]:focus {
+    outline: 0;
+    color: #fff;
+    background: #316ac5;
+  }
+  .nos-menu-big {
+    gap: 7px;
+    height: 50px;
+    padding: 0 6px;
+  }
+  .nos-menu-big b {
+    display: block;
+    font-size: 12px;
+  }
+  .nos-menu-big small {
+    display: block;
+    color: #6f6d62;
+    font-size: 11px;
+  }
+  .nos-menu-big:focus small {
+    color: #fff;
+  }
+  .nos-menu-small {
+    gap: 8px;
+    height: 31px;
+    padding: 0 6px;
+    font-size: 12px !important;
+  }
+  .nos-menu-right hr {
+    height: 1px;
+    margin: 3px 4px 4px;
+    border: 0;
+    background: linear-gradient(90deg, transparent, #87b3e8 20%, #87b3e8 80%, transparent);
+    box-shadow: 0 1px rgba(255, 255, 255, 0.6);
+  }
+  .nos-menu-foot {
+    display: flex;
+    justify-content: flex-end;
+    height: 38px;
+    margin: 0 -2px;
+    padding: 4px 8px 4px;
+    color: #fff;
+    background: linear-gradient(180deg, #1c56b8 0, #5f9ff0 4%, #418ae3 9%, #3c87e2 21%, #3482e3 29%, #2e7ee1 39%, #2374df 49%, #196edb 62%, #1468d5 75%, #0f61cb 90%, #0d57b8);
+  }
+  .nos-menu .nos-menu-exit {
+    gap: 5px;
+    width: auto;
+    padding: 0 7px 0 4px;
+    font-size: 12px;
+    text-shadow: 1px 1px 1px rgba(0, 16, 80, 0.7);
+  }
+  .nos-menu .nos-menu-exit:focus {
+    background: #2a62bd;
+    box-shadow: inset 0 0 0 1px #1d4a99;
+  }
+  &[data-reduce-motion="true"] .nos-menu {
+    animation: none;
+  }
+}
+
+/* The Start button where Franklin Gothic is missing (Mac, Linux): a drawn bold italic of the system. */
+@font-face {
+  font-family: "Nos Start";
+  font-style: italic;
+  src: local("Trebuchet MS Bold Italic"), local("TrebuchetMS-BoldItalic"), local("Liberation Sans Bold Italic"),
+    local("LiberationSans-BoldItalic"), local("DejaVu Sans Bold Oblique"), local("DejaVuSans-BoldOblique");
+}
+/* Slides up from behind the task bar: the clip follows the shift. */
+@keyframes nos-menu-up {
+  from {
+    clip-path: inset(-9px -9px 60% 0);
+    transform: translateY(60%);
+  }
+  to {
+    clip-path: inset(-9px -9px 0 0);
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="nostalgia"] .nos-menu {
+    animation: none;
+  }
+}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RECHECK_MS, UNFOCUSED_POLL_MS, watchMinimized, type WindowLike } from "./away";
+import { RECHECK_MS, POLL_MS, watchMinimized, type WindowLike } from "./away";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -8,7 +8,7 @@ afterEach(() => {
 /** A window whose events the test fires by hand and whose minimized state it sets. */
 function fakeWindow() {
   const handlers: Record<string, (e: { payload: boolean }) => void> = {};
-  const state = { minimized: false, focused: true, asks: 0 };
+  const state = { minimized: false, visible: true, focused: true, asks: 0 };
   const on = (name: string) => (cb: (e: { payload: boolean }) => void) => {
     handlers[name] = cb;
     return Promise.resolve(() => delete handlers[name]);
@@ -18,6 +18,7 @@ function fakeWindow() {
       state.asks++;
       return Promise.resolve(state.minimized);
     },
+    isVisible: () => Promise.resolve(state.visible),
     onResized: on("resized"),
     onMoved: on("moved"),
     onFocusChanged: on("focus"),
@@ -47,7 +48,7 @@ describe("minimized window", () => {
     stop();
   });
 
-  it("notices a minimize that sends no event at all, while the window is out of focus", async () => {
+  it("notices a minimize that sends no event at all", async () => {
     vi.useFakeTimers();
     const { win, state, fire } = fakeWindow();
     const seen: boolean[] = [];
@@ -58,7 +59,7 @@ describe("minimized window", () => {
     await vi.advanceTimersByTimeAsync(RECHECK_MS);
     expect(seen.at(-1)).toBe(false);
     state.minimized = true;
-    await vi.advanceTimersByTimeAsync(UNFOCUSED_POLL_MS);
+    await vi.advanceTimersByTimeAsync(POLL_MS);
     expect(seen.at(-1)).toBe(true);
     stop();
   });
@@ -74,12 +75,28 @@ describe("minimized window", () => {
     await vi.advanceTimersByTimeAsync(RECHECK_MS);
     expect(seen.at(-1)).toBe(true);
     const asks = state.asks;
-    await vi.advanceTimersByTimeAsync(UNFOCUSED_POLL_MS * 10);
+    await vi.advanceTimersByTimeAsync(POLL_MS * 10);
     expect(state.asks).toBe(asks);
     state.minimized = false;
     fire("moved");
     await flush();
     expect(seen.at(-1)).toBe(false);
+    stop();
+  });
+
+  it("pauses in the tray and comes back, even when neither sends an event", async () => {
+    vi.useFakeTimers();
+    const { win, state } = fakeWindow();
+    const seen: boolean[] = [];
+    const stop = watchMinimized(win, (v) => seen.push(v));
+    await flush();
+    expect(seen).toEqual([false]);
+    state.visible = false;
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(seen).toEqual([false, true]);
+    state.visible = true;
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(seen).toEqual([false, true, false]);
     stop();
   });
 

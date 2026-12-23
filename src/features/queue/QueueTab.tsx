@@ -1,7 +1,7 @@
 import {DateField} from "../../ui/DateField";
 import {invoke as invokeQueue} from "@tauri-apps/api/core";
 import {Windowed} from "../../ui/Windowed";
-import {FileAudio2,FileVideo2,FileImage,Scissors} from "lucide-react";
+import {FileAudio2,FileVideo2,FileImage,Scissors} from "../../ui/icons";
 import {ExchangePanel} from "../../app/ExchangePanel";
 import {connectedPhones,useMobile} from "../../stores/mobileStore";
 import {PlanButtons} from "./Planning";
@@ -12,10 +12,10 @@ import { Cover } from "../../ui/Cover";
 import { moved, useReorder } from "./reorder";
 import { useWords } from "../../i18n/words";
 import { ShareButton } from "../../app/MobileChip";
-import { Smartphone } from "lucide-react";
+import { Smartphone } from "../../ui/icons";
 import React, { useMemo, useState } from "react";
 import { forPlatform } from "../../lib/platform";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, PresenceContext } from "motion/react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
   AlertCircle,
@@ -31,7 +31,7 @@ import {
   RotateCcw,
   Trash2,
   X,
-} from "lucide-react";
+} from "../../ui/icons";
 import { api, copyEquivalentCommand, Job, type SpeedUnit } from "../../lib/ipc";
 import {
   formatBytes,
@@ -168,6 +168,7 @@ const JobRow = React.memo(function JobRow({
           layout={!reduceMotion}
           data-job-row-id={job.id}
           data-held={held || undefined}
+          data-selected={isSelected || undefined}
           initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
@@ -676,7 +677,10 @@ export const QueueTab: React.FC = () => {
           {title} <span>({items.length})</span>
         </div>
         {items.length<24?<AnimatePresence initial={false} presenceAffectsLayout={false}>{items.map(rowFor)}</AnimatePresence>:
-          <Windowed items={items} min={24} estimate={110} gap={8} rowKey={j=>j.id}>{rowFor}</Windowed>}
+          // Cut off from the page's own presence: otherwise the page you left stays until every row has played its exit.
+          <PresenceContext.Provider value={null}>
+            <Windowed items={items} min={24} estimate={110} gap={8} rowKey={j=>j.id}>{rowFor}</Windowed>
+          </PresenceContext.Provider>}
       </div>
     );
   };

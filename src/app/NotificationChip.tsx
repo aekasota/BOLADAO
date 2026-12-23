@@ -16,7 +16,7 @@ import {
   RefreshCw,
   X,
   Trash2,
-} from "lucide-react";
+} from "../ui/icons";
 import { api, safeListen } from "../lib/ipc";
 import { useQueueStore } from "../stores/queueStore";
 import { connectedPhones, NEW_WATCH, phoneBySession, sessionNotices, useMobile } from "../stores/mobileStore";

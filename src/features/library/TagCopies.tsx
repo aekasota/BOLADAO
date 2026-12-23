@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import {open} from "@tauri-apps/plugin-dialog";
 import {invoke} from "@tauri-apps/api/core";
-import {X} from "lucide-react";
+import {X} from "../../ui/icons";
 import React,{useEffect,useState} from "react";
 import {Button,Toggle} from "../../ui/Primitives";
 import {Asset,filename,studioError} from "../studio/model";

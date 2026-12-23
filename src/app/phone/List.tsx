@@ -1,7 +1,7 @@
 // Phones panel, List view (connection strip, invite and conversations) and Pairing view
 // (the invite for another phone while others stay connected).
 import React, { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, ChevronLeft, CircleHelp, Copy, Info, RefreshCw, Smartphone, X } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, CircleHelp, Copy, Info, RefreshCw, Smartphone, X } from "../../ui/icons";
 import type { ConversationSummary } from "../../lib/ipc";
 import { Button } from "../../ui/Primitives";
 import { Disclosure } from "../../ui/Disclosure";

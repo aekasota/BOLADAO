@@ -198,7 +198,7 @@
 .batch-name input::placeholder {color:var(--text-2)}
 .batch-name .sanitized-name {flex:1 0 100%;overflow-wrap:anywhere}
 
-/* Novidades da 2.0.0: title and sentence on the left, the action on the right. */
+/* Novidades: title and sentence on the left, the action on the right. */
 .news-list {
   gap: 12px;
 }
@@ -212,6 +212,15 @@
   font-size: var(--fs-body);
   font-weight: var(--fw-strong);
   line-height: var(--lh-strong);
+}
+.news-before {
+  margin: 6px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-small);
+  color: var(--text-2);
 }
 .news-item p {
   margin: 2px 0 0;

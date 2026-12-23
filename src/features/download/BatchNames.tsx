@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { PenLine } from "lucide-react";
+import { PenLine } from "../../ui/icons";
 import { Button, Disclosure } from "../../ui/Primitives";
 import { Windowed } from "../../ui/Windowed";
 import { useWords } from "../../i18n/words";

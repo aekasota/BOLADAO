@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDownToLine, ListPlus, Scissors, Wrench } from "lucide-react";
+import { ArrowDownToLine, ListPlus, Scissors, Wrench } from "../../ui/icons";
 import { OutputSummary, type OutputInfo } from "../../ui/OutputSummary";
 import { emptyEdit } from "../studio/metadataModel";
 import { FollowButton } from "../queue/Planning";

@@ -6,7 +6,7 @@
 
 **Cole um link, escolha o formato e fique com o vídeo ou o áudio. No Windows, no Linux e no macOS.**
 
-Mais de mil sites, fila persistente, Oficina FFmpeg, conversa com o celular, Modo Jogo e um fundo Op-Art em WebGL2 que reage ao cursor e à velocidade da rede. yt-dlp, Deno e FFmpeg já vêm dentro do app.
+Mais de mil sites, fila persistente, Oficina FFmpeg, downloads e troca de arquivos pelo celular, Modo Jogo e um fundo Op-Art em WebGL2 que reage ao cursor e à velocidade da rede. yt-dlp, Deno e FFmpeg já vêm dentro do app.
 
 <p>
   <a href="https://github.com/aekasota/BOLADAO/releases/latest/download/Boladao-Instalador.exe"><img src="https://img.shields.io/badge/Baixar-Windows-FA023E?style=for-the-badge&labelColor=161616" alt="Baixar para Windows" /></a>
@@ -53,7 +53,7 @@ Baixar vídeo no computador costuma ter duas saídas ruins: um site cheio de an�
 O Boladão junta yt-dlp, FFmpeg e Deno em um aplicativo nativo. Você instala, cola um link e escolhe o formato. Tudo roda no seu computador, sem conta, sem anúncio e sem telemetria.
 
 - **Nada para configurar.** yt-dlp `2026.12.12`, Deno `2.9.8` e FFmpeg são extraídos na primeira abertura. O próprio app se atualiza sozinho (no Linux, o AppImage) e confere a assinatura de cada versão.
-- **O celular participa.** Aponte a câmera para um QR Code e peça downloads, receba arquivos e mande os seus. Não precisa instalar nada nele.
+- **Também no celular.** Na mesma rede, aponte a câmera para um QR Code, baixe pelo celular e passe arquivos entre ele e o computador. Não precisa instalar nada.
 - **Fila que não se perde.** Se a internet cair, o app fechar ou o computador desligar no meio, cada download continua de onde parou.
 - **Oficina FFmpeg.** Corta, junta, converte, gera GIF e comprime vídeo para caber no Discord ou no WhatsApp. Serve para o que você baixou e para o que já estava no computador.
 - **Não atrapalha o jogo.** O limite de banda vale para a soma dos downloads, e o Modo Jogo entra sozinho quando você abre um jogo.
@@ -92,17 +92,34 @@ A identidade visual vem da Op-Art, a arte óptica dos anos 1960: duas cores chap
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/screenshots/tema-breu.png" width="50%" alt="Tema Breu: relevo grafite sobre preto absoluto, interface em creme" />
+    <td width="50%" align="center">
+      <img src="docs/screenshots/tema-breu.png" alt="Tema Breu: relevo grafite sobre preto absoluto, interface em creme" />
       <br />
       <strong>Breu</strong> · preto absoluto
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/tema-nostalgia.jpg" alt="Tema Nostalgia: janela azul de 2001 sobre uma colina verde, com menu Iniciar no rodapé" />
+      <br />
+      <strong>Nostalgia</strong> · direto de 2001
     </td>
   </tr>
 </table>
 
+### Nostalgia
+
+O sexto tema larga a Op-Art e volta para 2001: janelas azuis de cantos arredondados, botões com relevo, menu Iniciar no rodapé e uma colina verde de papel de parede. As telas, os atalhos e as funções ficam onde estavam.
+
+<p align="center">
+  <img src="docs/screenshots/nostalgia-player.jpg" width="100%" alt="Biblioteca no tema Nostalgia, com uma visualização de raios vermelhos desenhada a partir da música que está tocando" />
+</p>
+
+- **Visualizações ao vivo.** O player da Biblioteca desenha a música enquanto ela toca. As setas trocam o desenho, e o clique duplo abre em tela cheia. Só no Windows.
+- **Do seu jeito.** Em *Ajustes → Aparência*, **Escolher foto** troca o papel de parede por uma imagem sua. Os sons do tema ficam na mesma tela e vêm desligados.
+- **Feito aqui.** Os ícones são desenhados em SVG, os sons saem de fórmulas e a colina também. Com outro tema escolhido, nada disso é carregado.
+
 ### O fundo
 
-O fundo é um shader GLSL escrito à mão que roda em WebGL2. Ele gera um campo topográfico com ruído fBm distorcido (*domain warping*) e o corta em faixas na proporção 60/40, mais densas à direita da tela. As bordas são suavizadas com derivadas de tela (`fwidth`) e, onde as faixas ficariam finas demais, as cores se misturam para não formar moiré.
+Nos outros cinco temas, o fundo é um shader GLSL escrito à mão que roda em WebGL2. Ele gera um campo topográfico com ruído fBm distorcido (*domain warping*) e o corta em faixas na proporção 60/40, mais densas à direita da tela. As bordas são suavizadas com derivadas de tela (`fwidth`) e, onde as faixas ficariam finas demais, as cores se misturam para não formar moiré.
 
 Ele também reage ao que acontece no app:
 
@@ -119,7 +136,7 @@ Tudo isso custa pouco:
 
 - desenha um único triângulo de tela cheia, sem buffer de vértices, com densidade de pixels limitada a 1,5×;
 - se a média de 60 quadros passa de 12 ms, a resolução interna cai para 85% e, se ainda for preciso, para 70%;
-- depois de 30 s sem foco, roda a 15 fps; com a janela minimizada, não desenha nada;
+- depois de 30 s sem foco, roda a 15 fps; com a janela minimizada ou na bandeja, não desenha nada;
 - com *Reduzir movimento*, com o Modo Jogo ativo ou com os efeitos de animação desligados no sistema, desenha um quadro estático e para (0% de GPU).
 
 Em *Ajustes → Aparência* dá para trocar o tema e ajustar a intensidade do fundo (10% a 100%), a densidade das faixas (0,70× a 1,40×) e os quadros do fundo: na taxa do monitor (padrão), ou limitados a 60 ou 30 por segundo para gastar menos CPU e GPU.
@@ -152,9 +169,9 @@ Quando o yt-dlp falha, o app traduz o erro e oferece uma saída:
 
 O app também avisa quando uma escolha não ajuda. Ao converter para WAV, a tela explica: *“Converter Opus/AAC para WAV/AIFF não melhora o som. Serve para abrir em editor ou DAW.”*
 
-### Cinco temas
+### Seis temas
 
-Quatro temas escuros e um claro. Cada um define o par de cores do fundo e o conjunto completo de tokens da interface (`--bg`, `--surface-1`, `--surface-2`, `--line`, `--text`, `--accent` e outros). A troca é instantânea, e as cores do shader migram em 600 ms.
+Quatro temas escuros e dois claros. Cada um define o par de cores do fundo e o conjunto completo de tokens da interface (`--bg`, `--surface-1`, `--surface-2`, `--line`, `--text`, `--accent` e outros). A troca é instantânea, e nos cinco temas de Op-Art as cores do shader migram em 600 ms.
 
 | Tema | Cores do fundo | Destaque da interface | Menor contraste |
 |---|---|---|---|
@@ -163,6 +180,7 @@ Quatro temas escuros e um claro. Cada um define o par de cores do fundo e o conj
 | Ácido | `#C6FF00` e `#121212` | `#C6FF00` | 5,48:1 |
 | Cobalto | `#2B4BFF` e `#0D0F1A` | `#5B78FF` | 5,15:1 |
 | Breu | `#000000` e `#1A1A1A` | `#F2EEE6` | 5,75:1 |
+| Nostalgia | papel de parede | `#316AC5` | 5,25:1 |
 
 Um teste calcula a razão de contraste WCAG 2.1 de 16 combinações por tema (cinco cores de texto sobre três superfícies, mais o botão principal) e falha se alguma ficar abaixo de 4,5:1. É por isso que o Cobalto usa um azul mais claro nos botões: o `#2B4BFF` do fundo não passaria no teste.
 
@@ -266,14 +284,14 @@ A fila fica salva em SQLite. Pausar e retomar continua do ponto em que parou, e 
 ### Conectar celular
 
 <p align="center">
-  <img src="docs/screenshots/celular.png" width="100%" alt="Conversa com um celular no computador, com um download pedido, mensagens e arquivos trocados, e a página do Boladão aberta no celular com um vídeo pronto para baixar" />
+  <img src="docs/screenshots/celular.png" width="100%" alt="Painel Celulares no computador, com um download pedido, mensagens e arquivos trocados, e a página do Boladão aberta no celular com um vídeo pronto para baixar" />
 </p>
 
-O celular conversa com o computador pela rede de casa, direto no navegador.
+Com o celular na mesma rede do computador, você baixa por ele e passa arquivos de um para o outro, direto no navegador, sem instalar nada.
 
 1. Clique no ícone de celular no rodapé, ou use <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd>, e escolha **Abrir conexão**.
 2. Aponte a câmera do celular para o QR Code. Se preferir, abra o endereço exibido e digite o código de seis números.
-3. O celular aparece como uma conversa, com os textos, os links, os pedidos e os arquivos trocados com ele.
+3. O celular entra no painel **Celulares**. A conversa dele reúne os downloads pedidos, os arquivos, os textos e os links trocados.
 
 - **Baixar pelo celular:** cole o link no celular, escolha formato, preset e trechos e toque em **Baixar**. O pedido entra direto na fila do computador, sem ninguém para aprovar, e o arquivo chega no celular, no computador ou nos dois. O que a Biblioteca já tem é enviado na hora, sem baixar de novo.
 - **Mandar para o celular:** em **Baixar**, escolha **Baixar em → Celular**. Também dá para enviar um item pronto da Fila ou da Biblioteca ou anexar arquivos na conversa. Eles ficam disponíveis no celular por 24 horas.
@@ -563,7 +581,7 @@ O GitHub Actions roda tudo de novo em máquinas limpas a cada push na `main` e e
 - progresso monotônico com streams separados e com HLS;
 - sanitização de nomes e de caminhos longos do Windows;
 - formato Netscape de cookies, comparação de versões do yt-dlp e leitura de formatos verticais de Reels e do X;
-- contraste WCAG dos cinco temas;
+- contraste WCAG dos seis temas;
 - processos reais: no Windows, o filho nasce dentro do Job Object, roda até o fim depois de retomado e morre quando o Job fecha; no Linux e no macOS, cancelar encerra o grupo inteiro, inclusive os processos que o filho abriu;
 - cookies: criptografia DPAPI de verdade no Windows, arquivos legíveis só pelo usuário no Linux e no macOS, migração dos `.txt` antigos e devolução dos cookies renovados pelo yt-dlp;
 - arquivos com o mesmo nome: *Manter os dois* numera o download inteiro (vídeo e legendas juntos) sem tocar no arquivo antigo;
@@ -615,7 +633,7 @@ Os pacotes ARM64 são compilados numa máquina ARM64, não por compilação cruz
 
 1. Suba a versão em `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` e `src-tauri/tauri.conf.json`, e confira com `node scripts/build-check-versions.mjs`.
 2. Rode `npm run build:candidate`. Ele faz um build limpo do instalador do Windows, assina e confere o resultado contra a chave pública do app. Exige a chave de atualização.
-3. No GitHub, rode *Actions → Pacote macOS → Run workflow*. É a única receita que o CI não testa a cada push.
+3. No GitHub, rode *Actions → Pacote macOS → Run workflow*. É a única receita que o CI não testa a cada push. Se faltar máquina macOS no dia da release, anexe os três arquivos do Mac já prontos e assinados no passo 4: o workflow percebe e pula essa parte.
 4. Crie a release com a tag `v<versão>` e anexe o instalador e o `latest.json`:
 
 ```powershell
@@ -663,23 +681,12 @@ As versões ficam fixadas em `vendor/manifest.json` (Windows) e em `vendor/<alvo
 
 ## Arquitetura
 
-```mermaid
-flowchart TB
-    UI["<b>Interface</b><br/>React 19 + TypeScript<br/>no WebView do sistema"]
-    Core["<b>Backend</b><br/>Rust + Tauri 2 + Tokio<br/>fila, Oficina, Biblioteca"]
-    DB[("SQLite<br/>fila e Biblioteca")]
-    Game["<b>Modo Jogo</b><br/>Direct3D, tela cheia<br/>ou .exe da lista"]
-    Procs["<b>yt-dlp · Deno · FFmpeg</b><br/>sem shell, em grupo isolado"]
-    Proxy["<b>Limitador</b><br/>proxy HTTP/CONNECT local<br/>token bucket"]
-    Net(("Internet"))
-
-    UI <-->|"IPC só na janela main<br/>mídia via boladaomedia://"| Core
-    Core <--> DB
-    Game -->|"banda, fila e prioridade"| Core
-    Core -->|"argumentos tipados"| Procs
-    Procs -->|"todo o tráfego"| Proxy
-    Proxy --> Net
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/arquitetura-escuro.svg" />
+    <img src="docs/arquitetura-claro.svg" width="100%" alt="Arquitetura do Boladão. A interface (React 19 e TypeScript), o celular e o Modo Jogo falam com o backend em Rust, que cuida da fila, da Oficina, da Biblioteca e dos celulares e guarda os dados em SQLite. O backend manda argumentos tipados para yt-dlp, Deno e FFmpeg, que rodam sem shell e em grupo isolado. Todo o tráfego deles passa pelo limitador, um proxy local, antes da internet." />
+  </picture>
+</p>
 
 A interface é React 19 com TypeScript, empacotada pelo Vite, com estado em Zustand e primitivos do Radix UI. O backend é Rust com Tauri 2 e Tokio: guarda fila e Biblioteca em SQLite (modo WAL), conversa com a interface por comandos tipados e eventos (`queue:changed`, `job:progress`, `limiter:stats` só quando os números mudam, `gamemode:changed`) e entrega capas, formas de onda e espectrogramas pelo protocolo `boladaomedia://`.
 
@@ -722,7 +729,7 @@ Os motores viajam dentro do binário. O `build.rs` comprime cada componente em u
 | App instalado | `%LOCALAPPDATA%\Programs\Boladão\Boladão.exe` |
 | Músicas e vídeos (padrão) | `Músicas\Boladão` e `Vídeos\Boladão` |
 | Configurações | `%APPDATA%\Boladao\settings.json` |
-| Fila, Biblioteca, acompanhamentos e conversas com o celular | `%APPDATA%\Boladao\boladao.db` (SQLite) |
+| Fila, Biblioteca, acompanhamentos e histórico dos celulares | `%APPDATA%\Boladao\boladao.db` (SQLite) |
 | Cópias de segurança antes de cada versão nova (as 3 mais recentes) | `%APPDATA%\Boladao\backups\pre-<versão>-<data>` |
 | Arquivos recebidos do celular (padrão) | `Downloads\Boladao - Recebidos` |
 | Motores extraídos | `%LOCALAPPDATA%\Boladao\bin` |
@@ -755,7 +762,7 @@ BOLADAO/
 │   ├── shader/                 # Shader GLSL, física do cursor e qualidade adaptativa
 │   ├── i18n/                   # Textos da interface em português, inglês e espanhol
 │   ├── stores/                 # Estado em Zustand (app, fila, limitador e ajustes)
-│   ├── theme/tokens.css        # Tokens dos cinco temas, tipografia, notch e painéis
+│   ├── theme/tokens.css        # Tokens dos seis temas, tipografia, notch e painéis
 │   ├── ui/                     # Componentes próprios: botões, campos, players e barras listradas
 │   └── assets/fonts/           # Archivo e JetBrains Mono (variáveis, embutidas)
 ├── src-tauri/                  # Backend: Rust + Tauri 2
@@ -799,7 +806,7 @@ BOLADAO/
 │       └── studio.rs           # Oficina para arquivos do computador
 ├── scripts/                    # Motores, builds, CI local e conferências de versão, tamanho e pacote
 ├── vendor/                     # Versões fixadas e SHA-256 dos motores, um manifesto por sistema
-└── docs/                       # Guia do celular, notas das versões e capturas deste README
+└── docs/                       # Guia do celular, notas das versões, desenho e capturas deste README
 ```
 
 </details>
@@ -952,6 +959,36 @@ Os binários publicados em *Releases* incluem ferramentas de terceiros, baixadas
 O porte para macOS partiu do estudo do fork [mecBOLADAO](https://github.com/leonardobluestriker/mecBOLADAO), da STRIKER Code Team, que mostrou o caminho para os processos, o Keychain, os motores nativos e a receita de compilação do FFmpeg.
 
 As fontes [Archivo](https://github.com/Omnibus-Type/Archivo) e [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) vão embutidas no app e são distribuídas sob a SIL Open Font License 1.1.
+
+No tema Nostalgia, os degradês das janelas, da barra de tarefas, dos botões e das barras de progresso partem de dois projetos livres, os dois sob a licença MIT: [winXP](https://github.com/ShizukuIchi/winXP), de Shizuku Yang, e [XP.css](https://github.com/botoxparty/XP.css), de Adam Hammad e Jordan Scales.
+
+<details>
+<summary>Aviso de licença dos dois projetos</summary>
+
+```text
+winXP: Copyright (c) 2019 Shizuku Yang
+XP.css: Copyright 2020 Adam Hammad, Jordan Scales
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+</details>
 
 > **Uso responsável:** o Boladão é uma ferramenta de uso pessoal para arquivar, estudar e editar mídia no seu computador. Respeite os direitos autorais e os termos de uso das plataformas de onde você baixa conteúdo.
 

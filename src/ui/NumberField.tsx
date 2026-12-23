@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useSpin } from "../theme/nostalgia/spin";
 import "./controls.css";
 
 /** Decimal separator of the app language (`<html lang>`): comma in PT and ES, point in EN. */
@@ -135,6 +136,7 @@ export function NumberField({
     emit(next);
     setDraft(formatNumber(next, precision, separator));
   }
+  const { spin, press } = useSpin((dir, fast) => stepBy(dir, fast ? 10 : 1), disabled);
 
   return (
     <div
@@ -143,12 +145,14 @@ export function NumberField({
       data-disabled={disabled || undefined}
       data-empty={shown === "" || undefined}
       data-size={size}
+      data-spin={spin}
       onMouseDown={(e) => {
         const input = e.currentTarget.querySelector("input");
         if (input && e.target !== input) {
           e.preventDefault();
           input.focus();
         }
+        press(e);
       }}
     >
       <input

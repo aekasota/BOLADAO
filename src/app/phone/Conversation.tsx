@@ -1,13 +1,15 @@
 // Phones panel, Conversation view.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { ArrowDown, ChevronLeft, MoreHorizontal, Paperclip, Pencil, Send, Trash2, Unplug, X, AlertCircle } from "lucide-react";
+import { ArrowDown, ChevronLeft, MoreHorizontal, Paperclip, Pencil, Send, Trash2, Unplug, X, AlertCircle } from "../../ui/icons";
 import { api, phoneApi, type ConversationSummary, type PhoneEvent } from "../../lib/ipc";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { Bubble } from "../../ui/Bubble";
 import { Button, Popover } from "../../ui/Primitives";
 import { Windowed } from "../../ui/Windowed";
 import { formatCount, formatTime } from "../../i18n";
+import { useWords } from "../../i18n/words";
+import { useNostalgia } from "../../theme/nostalgia/active";
 import { binary } from "../../mobile/api";
 import { LinkCard, ReceiveCard, RequestCard, SentCard, TextRow } from "./cards";
 import { exchange, usePhone } from "./context";
@@ -20,7 +22,18 @@ import { count, historyError, type PhoneKey } from "./text";
 type Sheet = { type: "forget" } | { type: "interrupt"; then: () => void } | { type: "share"; paths: string[] };
 type Outbox = { id: string; text: string; at: number };
 
-function ItemView({ item }: { item: Item }) {
+/** Nostalgia theme: "Fulano diz:" over the first text of each turn, as in the messengers of the time. */
+function Says({ name }: { name?: string }) {
+  const w = useWords();
+  if (!useNostalgia()) return null;
+  return (
+    <p className="phone-says" data-side={name ? "in" : "out"}>
+      {name ? w(`${name} diz:`, `${name} says:`, `${name} dice:`) : w("Você diz:", "You say:", "Tú dices:")}
+    </p>
+  );
+}
+
+function ItemView({ item, name }: { item: Item; name: string }) {
   if (item.type === "day")
     return (
       <div className="phone-day">
@@ -31,6 +44,7 @@ function ItemView({ item }: { item: Item }) {
   if (item.type === "text")
     return (
       <div className="phone-item" data-near={item.near || undefined}>
+        {!item.near && <Says name={item.event.direction === "in" ? name : undefined} />}
         <TextRow event={item.event} tail={item.tail} />
       </div>
     );
@@ -462,11 +476,12 @@ export function Conversation({
               </p>
             ) : (
               <Windowed items={items} rowKey={(i) => i.key} estimate={64}>
-                {(item) => <ItemView key={item.key} item={item} />}
+                {(item) => <ItemView key={item.key} item={item} name={summary.name} />}
               </Windowed>
             )}
             {outbox.map((m) => (
               <div key={m.id} className="phone-item">
+                <Says />
                 <div className="phone-text" data-side="out">
                   <Bubble side="out" tail failed time={formatTime(m.at, lang)}>
                     {m.text}

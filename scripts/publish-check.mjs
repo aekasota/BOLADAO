@@ -10,7 +10,13 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The only public files inside docs/ (besides docs/screenshots/**). */
-export const PUBLIC_DOCS = ["docs/CELULAR.md", "docs/NOTAS-2.0.0.md"];
+export const PUBLIC_DOCS = [
+  "docs/CELULAR.md",
+  "docs/NOTAS-2.0.0.md",
+  "docs/NOTAS-2.1.0.md",
+  "docs/arquitetura-claro.svg",
+  "docs/arquitetura-escuro.svg",
+];
 
 /** Why `file` (a repository path) must not be committed, or null when it may. */
 function reason(file) {
@@ -20,7 +26,7 @@ function reason(file) {
   if (parts[0] === "docs") {
     if (parts[1] === "screenshots" && parts.length > 2) return null;
     if (PUBLIC_DOCS.includes(path)) return null;
-    return "documento interno de docs/ (só CELULAR, NOTAS e screenshots são públicos)";
+    return "documento interno de docs/ (só CELULAR, NOTAS, o desenho da arquitetura e screenshots são públicos)";
   }
   if (parts.includes("__pycache__") || name.endsWith(".pyc")) return "bytecode do Python";
   if (parts.some((p) => p.toLowerCase().includes("scratchpad"))) return "arquivo de rascunho";

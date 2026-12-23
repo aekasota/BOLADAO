@@ -535,7 +535,7 @@ export function keep<T>(previous: unknown, next: T): T {
   }
   return (same ? previous : out) as T;
 }
-export const THEMES = ["sangue", "papel", "acido", "cobalto", "breu"];
+export const THEMES = ["sangue", "papel", "acido", "cobalto", "breu", "nostalgia"];
 /** Before the computer answers: the last theme seen in this browser, else the system light or dark. */
 export function startTheme(saved: string | null, light: boolean) {
   return saved && THEMES.includes(saved) ? saved : light ? "papel" : "sangue";

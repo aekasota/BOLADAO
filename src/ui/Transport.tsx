@@ -14,7 +14,7 @@ import {
   LoaderCircle,
   SkipBack,
   SkipForward,
-} from "lucide-react";
+} from "./icons";
 import { PLATFORM } from "../lib/platform";
 import { Tooltip, TooltipKey } from "./Tooltip";
 import "./transport.css";
@@ -33,6 +33,8 @@ type Props = Omit<React.VideoHTMLAttributes<HTMLVideoElement>, "controls"> & {
   navigation?: { previous?: () => void; next?: () => void };
   /** False: the WebView cannot decode this video's picture (only the sound plays). True: it came after all. */
   onPicture?: (shown: boolean) => void;
+  /** Shown above the controls while only sound plays. */
+  visual?: React.ReactNode;
 };
 /** Duration as the spec writes it: "4:07", hours only from one hour ("1:05:32"). */
 export function timeText(seconds: number) {
@@ -100,6 +102,7 @@ export function Transport({
   navigation,
   className,
   onPicture,
+  visual,
   ...props
 }: Props) {
   const shell = useRef<HTMLDivElement>(null);
@@ -332,6 +335,7 @@ export function Transport({
           </div>
         </div>
       )}
+      {sound && visual}
       <div className="transport-bar">
         <div className="transport-time">
           <span className="transport-clock" style={{ minWidth: clockWidth }}>
@@ -339,7 +343,7 @@ export function Transport({
           </span>
           {(!editing || full) && (
             <div className="transport-track">
-              {wave && <div className="transport-wave" style={{ WebkitMaskImage: "url(" + wave + ")", maskImage: "url(" + wave + ")" }} />}
+              {wave && <div className="transport-wave" style={{ WebkitMaskImage: `url("${wave}")`, maskImage: `url("${wave}")` }} />}
               <input
                 type="range"
                 className="transport-range"

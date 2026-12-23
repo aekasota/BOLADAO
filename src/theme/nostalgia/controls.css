@@ -1,0 +1,773 @@
+/* Some gradients of the buttons and of the progress bar start from XP.css (github.com/botoxparty/XP.css, MIT):
+   notice in README.md, "Licença e créditos". */
+/* Buttons, fields, choices, sliders, progress and scroll bars.
+   The components of src/ui paint themselves with inline styles; `!important` is there for those. */
+
+/* A number, so the running blocks can hop from one place of the grid to the next. */
+@property --nos-run {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes nos-run {
+  to {
+    --nos-run: 1;
+  }
+}
+
+[data-theme="nostalgia"] {
+  --nos-off-line: #c9c7ba;
+  --nos-off-face: #f5f4ea;
+  --nos-off-text: #a1a192;
+
+  /* A push button: a ring of light 2 px wide around the face. */
+  --nos-push: linear-gradient(180deg, #fff 0, #fbfbf8 12%, #f4f3ee 50%, #ecebe5 86%, #e2dfd6 calc(100% - 2px), #d6d0c5 calc(100% - 1px));
+  --nos-push-down: linear-gradient(180deg, #d1ccc1 0, #dcd8cf 2px, #e3e2da 5px, #e6e5de 60%, #ebeae5 calc(100% - 2px), #f2f1ee);
+  --nos-ring-hot: linear-gradient(180deg, #fff0cf 0 1px, #fdd889 1px 2px, #fbc761 50%, #f8b330 calc(100% - 1px), #e59700 calc(100% - 1px));
+  --nos-ring-default: linear-gradient(180deg, #cee7ff 0 1px, #bcd4f6 1px 2px, #a3c0ee 50%, #89ade4 calc(100% - 1px), #6982ee calc(100% - 1px));
+  --nos-face-in: linear-gradient(180deg, #fdfdfb 0, #f4f3ee 50%, #ebeae4) 2px 2px / calc(100% - 4px) calc(100% - 4px) no-repeat;
+  --nos-chosen: linear-gradient(180deg, #24509f 0 1px, #2b5cb3 1px 2px, #316ac5 4px, #3a74cf);
+
+  /* The same button for the rules that paint the ring with a shadow. */
+  --nos-button: var(--nos-push);
+  --nos-button-down: var(--nos-push-down);
+  --nos-hover: inset 0 1px #fff0cf, inset 0 -1px #e59700, inset 0 2px #fdd889, inset 0 -2px #f8b330, inset 2px 0 #fbc761, inset -2px 0 #fbc761;
+  --nos-default: inset 0 1px #cee7ff, inset 0 -1px #6982ee, inset 0 2px #bcd4f6, inset 0 -2px #89ade4, inset 2px 0 #a3c0ee, inset -2px 0 #a3c0ee;
+
+  /* The pale blue buttons at the end of fields and bars. */
+  --nos-knob: linear-gradient(180deg, #e8effe 0, #d3dffd 45%, #c3d3fb 55%, #b5c8f7);
+  --nos-knob-hot: linear-gradient(180deg, #fafcff 0, #e2ecff 45%, #d3e2ff 55%, #c2d6ff);
+  --nos-knob-down: linear-gradient(180deg, #8ea6e2 0, #a3b8ee 45%, #b0c3f4);
+  --nos-knob-off: linear-gradient(180deg, #f7f6f0, #eceade);
+  --nos-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 6'%3E%3Cpath d='M1 1l3.5 3.5L8 1' fill='none' stroke='%234d6185' stroke-width='2'/%3E%3C/svg%3E");
+  --nos-down-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 6'%3E%3Cpath d='M1 1l3.5 3.5L8 1' fill='none' stroke='%23c9c7ba' stroke-width='2'/%3E%3C/svg%3E");
+  --nos-spin-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4'%3E%3Cpath d='M0 4l3.5-4L7 4z' fill='%234d6185'/%3E%3C/svg%3E");
+  --nos-spin-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4'%3E%3Cpath d='M0 0h7L3.5 4z' fill='%234d6185'/%3E%3C/svg%3E");
+  --nos-spin-up-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4'%3E%3Cpath d='M0 4l3.5-4L7 4z' fill='%23c9c7ba'/%3E%3C/svg%3E");
+  --nos-spin-down-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4'%3E%3Cpath d='M0 0h7L3.5 4z' fill='%23c9c7ba'/%3E%3C/svg%3E");
+
+  /* Check and radio, 13 px */
+  --nos-box: linear-gradient(135deg, #dcdcd7, #f3f3ef 50%, #fff);
+  --nos-box-down: linear-gradient(135deg, #b0b0a7, #cfcec3 50%, #e3e1d2);
+  --nos-box-hot: inset 1px 1px #fff0cf, inset -1px -1px #f8b330, inset 2px 2px #fdd889, inset -2px -2px #fbc761;
+  --nos-radio-hot: inset 1px 1px 1px #fff0cf, inset -1px -1px 1px #f0a21c, inset 0 0 0 2px #fbc761;
+  --nos-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7'%3E%3Cpath d='M0 2l2 2 5-5v3L2 7 0 5z' fill='%2321a121'/%3E%3C/svg%3E");
+  --nos-tick-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7'%3E%3Cpath d='M0 2l2 2 5-5v3L2 7 0 5z' fill='%23c9c7ba'/%3E%3C/svg%3E");
+  --nos-dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5'%3E%3CradialGradient id='a' cx='.36' cy='.32' r='.75'%3E%3Cstop stop-color='%23a9eca0'/%3E%3Cstop offset='.4' stop-color='%2355d551'/%3E%3Cstop offset='.8' stop-color='%2321a121'/%3E%3Cstop offset='1' stop-color='%23178417'/%3E%3C/radialGradient%3E%3Ccircle cx='2.5' cy='2.5' r='2.5' fill='url(%23a)'/%3E%3C/svg%3E");
+  --nos-dot-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5'%3E%3Ccircle cx='2.5' cy='2.5' r='2.5' fill='%23c9c7ba'/%3E%3C/svg%3E");
+
+  /* Progress blocks: 8px and a gap of 2px. Where 2px is not a whole number of screen pixels the gap
+     is rounded down (see below), or one gap would come out wider than the next. */
+  --nos-gap: 2px;
+  --nos-step: calc(8px + var(--nos-gap));
+  --nos-gaps: repeating-linear-gradient(90deg, transparent 0 8px, #fff 8px var(--nos-step));
+  --nos-green: linear-gradient(180deg, #acedad 0, #7be47d 14%, #4cda50 28%, #2ed330 42%, #42d845 57%, #76e275 71%, #8fe791 85%, #d9f7d9);
+  --nos-red: linear-gradient(180deg, #f6b9b2 0, #ee8b80 14%, #e65a4c 28%, #dd3424 42%, #e24738 57%, #ec8074 71%, #f09a90 85%, #fbe0dc);
+  --nos-gray: linear-gradient(180deg, #d6d5cb 0, #bfbeb1 14%, #a5a496 28%, #929182 42%, #9d9c8e 57%, #b7b6a9 71%, #c6c5ba 85%, #ecebe4);
+
+  /* The hand belongs to links; the focus is a dotted line inside. */
+  :is(button:not(.time-handle, .lib-grip), label, [role="button"], [role="option"]) {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 1px dotted currentColor;
+    outline-offset: -3px;
+  }
+
+  /* Buttons -------------------------------------------------------------------------------- */
+  .ui-btn,
+  .ui-chip {
+    border: 1px solid #003c74 !important;
+    border-radius: 3px !important;
+    color: #000 !important;
+    background: var(--nos-push) !important;
+    box-shadow: none;
+    font-family: var(--font-sans);
+    cursor: default !important;
+    transition: none !important;
+  }
+  :is(.ui-btn, .ui-chip):hover:not(:disabled) {
+    background: var(--nos-face-in), var(--nos-ring-hot) !important;
+  }
+  .ui-btn[data-variant="primary"] {
+    background: var(--nos-face-in), var(--nos-ring-default) !important;
+    font-weight: 700 !important;
+  }
+  :is(.ui-btn, .ui-chip):focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+    background: var(--nos-face-in), var(--nos-ring-default) !important;
+  }
+  :is(.ui-btn, .ui-chip):active:not(:disabled),
+  .ui-btn:is([aria-expanded="true"], [aria-pressed="true"], [data-state="open"]):not(:disabled) {
+    background: var(--nos-push-down) !important;
+  }
+  :is(.ui-btn, .ui-chip):disabled {
+    border-color: var(--nos-off-line) !important;
+    color: var(--nos-off-text) !important;
+    background: var(--nos-off-face) !important;
+    opacity: 1 !important;
+  }
+  :is(.ui-btn, .ui-chip):disabled svg {
+    filter: grayscale(1);
+    opacity: 0.45;
+  }
+
+  /* Flat, like the buttons of a tool bar: the frame comes with the mouse. */
+  .ui-btn[data-variant="ghost"]:is(*, :disabled, :focus-visible) {
+    border-color: transparent !important;
+    background: transparent !important;
+  }
+  .ui-btn[data-variant="ghost"]:hover:not(:disabled) {
+    border-color: #cecec3 !important;
+    background: linear-gradient(180deg, #fff 0, #fbfaf6 40%, #f1efe5 calc(100% - 3px), #e6e3d5 calc(100% - 2px), #dcd8c8) !important;
+  }
+  .ui-btn[data-variant="ghost"]:is(:active, [aria-expanded="true"], [aria-pressed="true"], [data-state="open"]):not(:disabled) {
+    border-color: #9d9c92 !important;
+    background: linear-gradient(180deg, #d9d7cb 0, #e2e1d8 3px, #e6e5dd) !important;
+  }
+  .ui-btn[data-variant="ghost"]:focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* Chosen: held down, in the blue of a selected line. */
+  .ui-chip[data-active="true"]:not(:disabled),
+  .ui-btn[data-variant="primary"][aria-pressed="true"]:not(:disabled) {
+    color: #fff !important;
+    background: var(--nos-chosen) !important;
+  }
+  .ui-btn[data-variant="primary"][aria-pressed="true"] {
+    font-weight: 400 !important;
+  }
+  .ui-chip[data-active="true"]:hover:not(:disabled),
+  .ui-btn[data-variant="primary"][aria-pressed="true"]:hover:not(:disabled) {
+    background: var(--nos-chosen) 2px 2px / calc(100% - 4px) calc(100% - 4px) no-repeat, var(--nos-ring-hot) !important;
+  }
+  .ui-chip[data-active="true"]:focus-visible,
+  .ui-btn[data-variant="primary"][aria-pressed="true"]:focus-visible {
+    outline-color: #fff;
+  }
+  .ui-chip[data-active="true"]:disabled {
+    color: #7d7c70 !important;
+    background: linear-gradient(180deg, #cfccbe 0, #dedbcd 3px, #e2dfd2) !important;
+  }
+
+  /* Fields --------------------------------------------------------------------------------- */
+  :is(input:not([type="range"], [type="checkbox"], [type="radio"]), textarea, .op-input, .ui-number, .ui-path, .bd-calendar-toggle) {
+    border-color: var(--nos-field);
+    border-radius: 0 !important;
+    transition: none;
+  }
+  .op-input,
+  .ui-number {
+    color: #000;
+    background: #fff;
+    caret-color: #000;
+  }
+  :is(input:not([type="range"], [type="checkbox"], [type="radio"]), textarea, .op-input):focus-visible,
+  .ui-number:has(input:focus-visible) {
+    border-color: #003c74;
+    outline: none;
+  }
+  :is(input, textarea):disabled,
+  .ui-number[data-disabled="true"] {
+    border-color: var(--nos-off-line);
+    color: var(--nos-off-text);
+    background: var(--nos-off-face);
+    opacity: 1;
+    cursor: default;
+  }
+  .ui-number[data-disabled="true"] :is(input, .ui-number-unit) {
+    border: 0;
+    color: var(--nos-off-text);
+    background: none;
+    cursor: default;
+  }
+
+  /* A number and a time end in a pair of arrows. */
+  .ui-number {
+    position: relative;
+    align-items: baseline;
+    gap: 4px;
+    padding: 0 19px 0 6px;
+  }
+  .ui-number:hover {
+    border-color: var(--nos-field);
+  }
+  .ui-number[data-invalid="true"] {
+    border-color: #c8240e;
+    background: #fff4f1;
+  }
+  .ui-number-unit {
+    color: #333;
+    font-size: var(--fs-md);
+  }
+  .ui-number::before,
+  .ui-number::after {
+    content: "";
+    position: absolute;
+    right: 1px;
+    width: 15px;
+    height: calc(50% - 1px);
+    border: 1px solid #b0c4f5;
+    border-radius: 2px;
+    background: var(--nos-spin-up) center / 7px 4px no-repeat, var(--nos-knob);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  }
+  .ui-number::before {
+    top: 1px;
+  }
+  .ui-number::after {
+    bottom: 1px;
+    background-image: var(--nos-spin-down), var(--nos-knob);
+  }
+  .ui-number[data-spin="up"]::before,
+  .ui-number[data-spin="down"]::after {
+    --nos-knob: var(--nos-knob-down);
+    border-color: #8aa3e0;
+    box-shadow: none;
+  }
+  .ui-number[data-disabled]::before,
+  .ui-number[data-disabled]::after {
+    border-color: #dddbcf;
+    background-image: var(--nos-spin-up-off), var(--nos-knob-off);
+  }
+  .ui-number[data-disabled]::after {
+    background-image: var(--nos-spin-down-off), var(--nos-knob-off);
+  }
+
+  /* A field that opens a list or a calendar. "Send to" is a button in the code: it needs the weight. */
+  .bd-calendar-toggle,
+  .phone-address {
+    padding: 0 1px 0 7px;
+    color: #000;
+    background: #fff;
+    cursor: default;
+  }
+  .phone-pick-trigger.phone-pick-trigger:not([aria-pressed]) {
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    min-width: 208px;
+    padding: 0 1px 0 8px !important;
+    border-color: var(--nos-field) !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+  }
+  .phone-address > svg:last-child,
+  .phone-pick-trigger:not([aria-pressed]) > .phone-pick-chevron {
+    display: none;
+  }
+  :is(.bd-calendar-toggle, .phone-address, .phone-pick-trigger:not([aria-pressed]))::after {
+    content: "";
+    flex: none;
+    align-self: stretch;
+    box-sizing: border-box;
+    width: 17px;
+    margin: 1px 0 1px auto;
+    border: 1px solid #b0c4f5;
+    border-radius: 2px;
+    background: var(--nos-down) center / 9px 6px no-repeat, var(--nos-knob);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  }
+  .bd-calendar-toggle:hover,
+  .phone-address:hover {
+    border-color: var(--nos-field);
+  }
+  :is(.bd-calendar-toggle, .phone-address, .phone-pick-trigger:not([aria-pressed])):hover:not(:disabled)::after {
+    background-image: var(--nos-down), var(--nos-knob-hot);
+  }
+  :is(.bd-calendar-toggle, .phone-address, .phone-pick-trigger:not([aria-pressed])):is(:active, [data-state="open"]):not(:disabled)::after {
+    background-image: var(--nos-down), var(--nos-knob-down);
+  }
+  :is(.bd-calendar-toggle, .phone-address, .phone-pick-trigger:not([aria-pressed])):focus-visible {
+    outline: none;
+  }
+  :is(.bd-calendar-toggle, .phone-address, .phone-pick-trigger:not([aria-pressed])):focus-visible > span {
+    outline: 1px dotted #000;
+    outline-offset: -1px;
+  }
+  .phone-pick-trigger:not([aria-pressed]):focus-visible > span {
+    outline-offset: 1px;
+  }
+  :is(.bd-calendar-toggle, .phone-address):disabled {
+    border-color: var(--nos-off-line);
+    color: var(--nos-off-text);
+    background: var(--nos-off-face);
+    opacity: 1;
+  }
+  :is(.bd-calendar-toggle, .phone-address):disabled::after {
+    border-color: #dddbcf;
+    background-image: var(--nos-down-off), var(--nos-knob-off);
+  }
+
+  /* "Download to: Phone" stays a button, chosen or not: a small solid arrow says that it has a list. */
+  .phone-pick-trigger[aria-pressed] > .phone-pick-chevron {
+    width: 7px;
+    height: 4px;
+    background: currentColor;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    transform: none;
+  }
+  .phone-pick-trigger[aria-pressed] > .phone-pick-chevron > * {
+    display: none;
+  }
+  /* The list hangs from the field, as wide as it (the component leaves 5px between them). */
+  .phone-pick-menu[role="listbox"][data-side="bottom"] {
+    margin-top: -6px;
+  }
+  .phone-pick-menu[role="listbox"][data-side="top"] {
+    margin-bottom: -6px;
+  }
+
+  /* A folder: a field with its "browse" button */
+  .ui-path {
+    padding: 0 3px 0 8px;
+    color: #000;
+    background: #fff;
+    cursor: default;
+  }
+  .ui-path:hover:not([data-static]) {
+    border-color: var(--nos-field);
+  }
+  .ui-path > span:last-child:not(:first-of-type) {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    margin: 3px 0;
+    padding: 0 12px;
+    border: 1px solid #003c74;
+    border-radius: 3px;
+    background: var(--nos-push);
+  }
+  .ui-path:hover > span:last-child:not(:first-of-type) {
+    background: var(--nos-face-in), var(--nos-ring-hot);
+  }
+  .ui-path:active > span:last-child:not(:first-of-type) {
+    background: var(--nos-push-down);
+  }
+  .ui-path:focus-visible {
+    outline: none;
+  }
+  .ui-path:focus-visible > span:last-child {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+  }
+
+  kbd {
+    border-color: #aca899 !important;
+    border-radius: 2px !important;
+    color: #000 !important;
+    background: #fff !important;
+    box-shadow: 0 1px #aca899;
+  }
+
+  /* Check box, and the switch drawn as one ------------------------------------------------- */
+  .ui-check {
+    gap: 5px;
+    cursor: default;
+  }
+  /* The box goes with the first line of the words. A grid, so that one line stays in the middle. */
+  .ui-check,
+  label:has(> button[role="switch"]) {
+    display: inline-grid !important;
+    grid-auto-flow: column;
+    place-content: center start;
+    align-items: start !important;
+  }
+  .ui-check-box,
+  label > button[role="switch"] {
+    flex: none;
+    box-sizing: border-box;
+    width: 13px !important;
+    height: 13px !important;
+    margin-block: calc((1lh - 13px) / 2);
+    padding: 0 !important;
+    line-height: inherit;
+    border: 1px solid #1c5180 !important;
+    border-radius: 0 !important;
+    background: var(--nos-box) !important;
+    cursor: default !important;
+    transition: none;
+  }
+  .ui-check-box svg,
+  label > button[role="switch"] > span {
+    display: none !important;
+  }
+  label:has(> button[role="switch"]) {
+    gap: 5px !important;
+    cursor: default !important;
+  }
+  .ui-check:hover:not(:disabled) .ui-check-box,
+  label:hover > button[role="switch"]:not(:disabled) {
+    box-shadow: var(--nos-box-hot);
+  }
+  .ui-check:active:not(:disabled) .ui-check-box,
+  label:active > button[role="switch"]:not(:disabled) {
+    background: var(--nos-box-down) !important;
+    box-shadow: none;
+  }
+  .ui-check[aria-checked="true"] .ui-check-box,
+  label > button[role="switch"][aria-checked="true"] {
+    background: var(--nos-tick) center / 7px 7px no-repeat, var(--nos-box) !important;
+  }
+  .ui-check[aria-checked="true"]:active:not(:disabled) .ui-check-box,
+  label:active > button[role="switch"][aria-checked="true"]:not(:disabled) {
+    background: var(--nos-tick) center / 7px 7px no-repeat, var(--nos-box-down) !important;
+  }
+  .ui-check[aria-checked="mixed"] .ui-check-box {
+    background: linear-gradient(135deg, #73d873, #21a121) center / 7px 7px no-repeat, var(--nos-box) !important;
+  }
+  .ui-check:disabled,
+  label:has(> button[role="switch"]:disabled) {
+    color: var(--nos-off-text) !important;
+    opacity: 1 !important;
+  }
+  .ui-check:disabled .ui-check-box,
+  label > button[role="switch"]:disabled {
+    border-color: var(--nos-off-line) !important;
+    background: #fff !important;
+  }
+  .ui-check[aria-checked="true"]:disabled .ui-check-box,
+  label > button[role="switch"][aria-checked="true"]:disabled {
+    background: var(--nos-tick-off) center / 7px 7px no-repeat, #fff !important;
+  }
+  .ui-check[aria-checked="mixed"]:disabled .ui-check-box {
+    background: linear-gradient(var(--nos-off-line), var(--nos-off-line)) center / 7px 7px no-repeat, #fff !important;
+  }
+  /* The dots go around the words; with no words, around the box. */
+  .ui-check:focus-visible,
+  .ui-check:focus-visible .ui-check-box,
+  label > button[role="switch"]:focus-visible {
+    outline: none;
+  }
+  .ui-check:focus-visible .ui-check-label,
+  .ui-check:focus-visible .ui-check-box:last-child,
+  label > button[role="switch"]:focus-visible + span,
+  label > button[role="switch"]:focus-visible:last-child {
+    outline: 1px dotted #000;
+    outline-offset: 1px;
+  }
+
+  /* One choice of a few: radio buttons ------------------------------------------------------ */
+  .ui-seg {
+    gap: 14px !important;
+    align-items: center;
+    min-height: 36px;
+    padding: 3px 0 !important;
+    border: 0 !important;
+    background: none !important;
+    opacity: 1 !important;
+  }
+  .ui-seg-option {
+    min-height: 0 !important;
+    margin-left: 17px;
+    padding: 1px 2px !important;
+    border-radius: 0 !important;
+    color: #000 !important;
+    text-align: left;
+    cursor: default !important;
+    transition: none !important;
+  }
+  .ui-seg-option > span[style*="--accent"] {
+    display: none;
+  }
+  .ui-seg-option::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -17px;
+    box-sizing: border-box;
+    width: 13px;
+    height: 13px;
+    margin-top: -6.5px;
+    border: 1px solid #1d5281;
+    border-radius: 50%;
+    background: var(--nos-box);
+  }
+  /* The whole old height answers the mouse. */
+  .ui-seg-option::after {
+    content: "";
+    position: absolute;
+    inset: -5px -7px -5px -20px;
+  }
+  .ui-seg-option:hover:not(:disabled)::before {
+    box-shadow: var(--nos-radio-hot);
+  }
+  .ui-seg-option:active:not(:disabled)::before {
+    background: var(--nos-box-down);
+    box-shadow: none;
+  }
+  .ui-seg-option[aria-checked="true"]::before {
+    background: var(--nos-dot) center / 5px 5px no-repeat, var(--nos-box);
+  }
+  .ui-seg-option[aria-checked="true"]:active:not(:disabled)::before {
+    background: var(--nos-dot) center / 5px 5px no-repeat, var(--nos-box-down);
+  }
+  .ui-seg-option:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: 0;
+  }
+  .ui-seg-option:disabled {
+    color: var(--nos-off-text) !important;
+  }
+  .ui-seg-option:disabled::before {
+    border-color: var(--nos-off-line);
+    background: #fff;
+  }
+  .ui-seg-option[aria-checked="true"]:disabled::before {
+    background: var(--nos-dot-off) center / 5px 5px no-repeat, #fff;
+  }
+
+  /* Slider: a sunken groove and a pointed thumb --------------------------------------------- */
+  .ui-slider {
+    height: 22px;
+  }
+  .ui-slider[data-disabled] {
+    opacity: 1;
+  }
+  .ui-slider-track {
+    box-sizing: border-box;
+    height: 4px;
+    border: 1px solid;
+    border-color: #9d9c99 #f7f6f0 #fff #9d9c99;
+    border-radius: 0;
+    background: #f0f0ea;
+    overflow: visible;
+  }
+  .ui-slider-range {
+    display: none;
+  }
+  /* Two thumbs mark a stretch: the groove shows it in the selection blue. */
+  .ui-slider:has(> span + span + span) .ui-slider-range {
+    display: block;
+    background: var(--nos-select);
+  }
+  .ui-slider-thumb {
+    width: 11px;
+    height: 21px;
+    border: 0;
+    border-radius: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 21'%3E%3ClinearGradient id='a'%3E%3Cstop stop-color='%23fff'/%3E%3Cstop offset='.55' stop-color='%23f3f2ec'/%3E%3Cstop offset='1' stop-color='%23d9d7cc'/%3E%3C/linearGradient%3E%3Cpath d='M1.5.5h8l1 1v13.7l-5 5-5-5V1.5z' fill='url(%23a)' stroke='%23778892'/%3E%3Cpath d='M1.5 1.5h8' stroke='%23fff'/%3E%3Cpath d='M.5 14v1.2l5 5 5-5V14' fill='none' stroke='%231a8a1a'/%3E%3Cpath d='M1.5 13.5v1.3l4 4 4-4v-1.3' fill='none' stroke='%234fcf4b'/%3E%3C/svg%3E") center / 11px 21px no-repeat;
+    cursor: default;
+  }
+  .ui-slider-thumb:hover,
+  .ui-slider-thumb:active,
+  .ui-slider-thumb:focus-visible {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 21'%3E%3ClinearGradient id='a'%3E%3Cstop stop-color='%23fff'/%3E%3Cstop offset='.55' stop-color='%23f8f7f2'/%3E%3Cstop offset='1' stop-color='%23e4e2d8'/%3E%3C/linearGradient%3E%3Cpath d='M1.5.5h8l1 1v13.7l-5 5-5-5V1.5z' fill='url(%23a)' stroke='%23778892'/%3E%3Cpath d='M1.5 1.5h8' stroke='%23fff'/%3E%3Cpath d='M.5 14v1.2l5 5 5-5V14' fill='none' stroke='%23d98a00'/%3E%3Cpath d='M1.5 13.5v1.3l4 4 4-4v-1.3' fill='none' stroke='%23fbc761'/%3E%3C/svg%3E");
+    cursor: default;
+  }
+  .ui-slider:has(.ui-slider-thumb:focus-visible) {
+    outline: 1px dotted #000;
+    outline-offset: 2px;
+  }
+  .ui-slider-thumb:focus-visible {
+    outline: none;
+  }
+  .ui-slider[data-disabled] .ui-slider-thumb {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 21'%3E%3Cpath d='M1.5.5h8l1 1v13.7l-5 5-5-5V1.5z' fill='%23f5f4ea' stroke='%23c9c7ba'/%3E%3C/svg%3E") center / 11px 21px no-repeat;
+    cursor: default;
+  }
+
+  /* Progress: green blocks behind glass ------------------------------------------------------ */
+  :is(.ui-progress, div[style*="border-radius: 999px"][style*="overflow: hidden"][style*="relative"]) {
+    box-sizing: border-box;
+    height: 14px !important;
+    padding: 2px;
+    border: 1px solid #686868 !important;
+    border-radius: 4px !important;
+    background: #fff !important;
+  }
+  :is(.ui-progress, div[style*="border-radius: 999px"][style*="overflow: hidden"][style*="relative"])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 3px;
+    box-shadow: inset 0 1px 1px #bebebe, inset 0 0 0 1px #efefef;
+    pointer-events: none;
+  }
+  .ui-progress-fill,
+  div[style*="background-size: 22.6px"] {
+    border-radius: 0;
+    background: var(--nos-gaps), var(--nos-green) !important;
+  }
+  div[style*="background-size: 22.6px"][style*="--warn"] {
+    background: var(--nos-gaps), var(--nos-red) !important;
+  }
+  .ui-progress[data-paused="true"] .ui-progress-fill,
+  div[style*="background-size: 22.6px"][style*="--text-3"] {
+    background: var(--nos-gaps), var(--nos-gray) !important;
+  }
+  .ui-progress-rest,
+  div[style*="background-size: 22.6px"] + div {
+    inset: 2px !important;
+    background: #fff !important;
+    transition: none !important;
+  }
+  /* A full bar whose width is not a whole number of blocks: the last one may be cut, never a sliver. */
+  .ui-progress[data-state="determinate"] .ui-progress-fill,
+  div[style*="background-size: 22.6px"] {
+    width: calc(round(100% + var(--nos-gap), var(--nos-step)) - var(--nos-gap)) !important;
+  }
+  /* Only whole blocks, once the component says how far it is (--p, a percentage). */
+  .ui-progress-rest[style*="--p:"],
+  div[style*="background-size: 22.6px"] + div[style*="--p:"] {
+    box-shadow: 2px 0 #fff;
+    transform: translateX(calc(round(up, var(--p), var(--nos-step)) - 1px)) !important;
+  }
+  /* No size yet: five blocks run along the bar, one place at a time. */
+  .ui-progress[data-state="indeterminate"] .ui-progress-fill {
+    background: var(--nos-gaps) 0 0 / 50px 100% no-repeat, var(--nos-green) 0 0 / 48px 100% no-repeat !important;
+    background-position-x: calc((100% + 100px) * var(--nos-run) - 50px) !important;
+    background-position-x: round(calc((100% + 100px) * var(--nos-run) - 50px), 10px) !important;
+    animation: nos-run 2.4s linear infinite;
+  }
+
+  /* A place still loading: a plain empty box. */
+  .op-skeleton {
+    border-radius: 0;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #d0d0bf;
+    animation: none;
+  }
+
+  /* Collapsible section: the round button of the folder tasks ------------------------------- */
+  .ui-disclosure-summary {
+    cursor: default;
+  }
+  .ui-disclosure-chevron {
+    width: 19px;
+    height: 19px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3ClinearGradient id='a' x1='.2' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23dfe7fb'/%3E%3C/linearGradient%3E%3Ccircle cx='9.5' cy='10' r='8.5' fill='%236d8bd6' opacity='.35'/%3E%3Ccircle cx='9.5' cy='9.5' r='8' fill='url(%23a)' stroke='%238fa7e4'/%3E%3Cpath d='M6.5 5.5l3 3 3-3M6.5 9.5l3 3 3-3' fill='none' stroke='%23215dc6' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: none;
+  }
+  .ui-disclosure-chevron > * {
+    display: none;
+  }
+  .ui-disclosure-summary:hover .ui-disclosure-chevron {
+    filter: brightness(1.04) saturate(1.5);
+  }
+  .ui-disclosure-summary:focus-visible {
+    border-radius: 0;
+    outline: 1px dotted #000;
+    outline-offset: -1px;
+  }
+
+  &[data-reduce-motion="true"] .ui-progress[data-state="indeterminate"] .ui-progress-fill {
+    animation: none;
+    --nos-run: 0.5;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-progress[data-state="indeterminate"] .ui-progress-fill {
+      animation: none;
+      --nos-run: 0.5;
+    }
+  }
+}
+
+/* 125%, 175% and 225%: the scales of Windows where the gap needs a hand. */
+@media (min-resolution: 1.24dppx) and (max-resolution: 1.26dppx) {
+  [data-theme="nostalgia"] {
+    --nos-gap: calc(2px / 1.25);
+  }
+}
+@media (min-resolution: 1.74dppx) and (max-resolution: 1.76dppx) {
+  [data-theme="nostalgia"] {
+    --nos-gap: calc(3px / 1.75);
+  }
+}
+@media (min-resolution: 2.24dppx) and (max-resolution: 2.26dppx) {
+  [data-theme="nostalgia"] {
+    --nos-gap: calc(4px / 2.25);
+  }
+}
+
+/* The bar is wide enough to move the page when it comes and goes: its place is kept. */
+[data-theme="nostalgia"] :is(.lib-tab, div:has(> .settings-layout), div:has(> [data-natal-clear])) {
+  scrollbar-gutter: stable;
+}
+/* The link window is in the middle of the desktop, with or without the bar. */
+[data-theme="nostalgia"] div.dl-scroll {
+  scrollbar-gutter: stable both-edges;
+}
+
+/* Scroll bars: 17 px, an arrow at each end. The groove is on the whole bar, so it closes the round
+   corners of the buttons. The mouse changes the face (--face-*), never the arrow or the ridges.
+   Not nested: Chromium drops :vertical and :single-button inside a nested rule. */
+[data-theme="nostalgia"]::-webkit-scrollbar,
+[data-theme="nostalgia"] ::-webkit-scrollbar {
+  width: 17px;
+  height: 17px;
+  background: linear-gradient(90deg, #eeede5 0 1px, #f3f1ec 1px, #fefefb);
+}
+[data-theme="nostalgia"]::-webkit-scrollbar:horizontal,
+[data-theme="nostalgia"] ::-webkit-scrollbar:horizontal {
+  background: linear-gradient(180deg, #eeede5 0 1px, #f3f1ec 1px, #fefefb);
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-track {
+  background: none;
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-corner {
+  background: var(--nos-face);
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-thumb {
+  --face-1: #cfdcfd;
+  --face-2: #c8d6fb;
+  --face-3: #b9cbf8;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #aabff0;
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-thumb:vertical {
+  min-height: 19px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 .5h7M0 2.5h7M0 4.5h7M0 6.5h7' stroke='%23eef4fe'/%3E%3Cpath d='M1 1.5h7M1 3.5h7M1 5.5h7M1 7.5h7' stroke='%238cb0f8'/%3E%3C/svg%3E") center / 8px 8px no-repeat, linear-gradient(90deg, var(--face-1), var(--face-2) 45%, var(--face-3));
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-thumb:horizontal {
+  min-width: 19px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M.5 0v7M2.5 0v7M4.5 0v7M6.5 0v7' stroke='%23eef4fe'/%3E%3Cpath d='M1.5 1v7M3.5 1v7M5.5 1v7M7.5 1v7' stroke='%238cb0f8'/%3E%3C/svg%3E") center / 8px 8px no-repeat, linear-gradient(180deg, var(--face-1), var(--face-2) 45%, var(--face-3));
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-thumb:hover {
+  --face-1: #e4edff;
+  --face-2: #dae7ff;
+  --face-3: #cadaff;
+  box-shadow: inset 0 0 0 1px #b8cdfb;
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-thumb:active {
+  --face-1: #abbff2;
+  --face-2: #a4b9f0;
+  --face-3: #98afea;
+  box-shadow: inset 0 0 0 1px #8aa3e0;
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-button:single-button {
+  display: block;
+  width: 17px;
+  height: 17px;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: var(--arrow) center / 9px 9px no-repeat, var(--nos-knob);
+  box-shadow: inset 0 0 0 1px #aabff0;
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-button:single-button:vertical:decrement {
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M1 6.3l3.5-3.5L8 6.3' fill='none' stroke='%234d6185' stroke-width='2'/%3E%3C/svg%3E");
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-button:single-button:vertical:increment {
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M1 2.7l3.5 3.5L8 2.7' fill='none' stroke='%234d6185' stroke-width='2'/%3E%3C/svg%3E");
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-button:single-button:horizontal:decrement {
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M6.3 1L2.8 4.5 6.3 8' fill='none' stroke='%234d6185' stroke-width='2'/%3E%3C/svg%3E");
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-button:single-button:horizontal:increment {
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M2.7 1l3.5 3.5L2.7 8' fill='none' stroke='%234d6185' stroke-width='2'/%3E%3C/svg%3E");
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-button:single-button:hover {
+  --nos-knob: var(--nos-knob-hot);
+  box-shadow: inset 0 0 0 1px #b8cdfb;
+}
+[data-theme="nostalgia"] ::-webkit-scrollbar-button:single-button:active {
+  --nos-knob: var(--nos-knob-down);
+  box-shadow: inset 0 0 0 1px #8aa3e0;
+
+  /* Typed text and hints with whole letters: see the font in base.css. */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea) {
+    font-family: "Nostalgia Field", var(--font-sans);
+  }
+}

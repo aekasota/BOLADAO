@@ -1,5 +1,5 @@
 import React from "react";
-import { Files } from "lucide-react";
+import { Files } from "./icons";
 import { Disclosure } from "./Disclosure";
 import "./output-summary.css";
 

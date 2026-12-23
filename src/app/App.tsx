@@ -4,7 +4,7 @@ import { Studio } from "../features/studio/Studio";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ClipboardPaste, Maximize2, Minus, Square, X } from "lucide-react";
+import { ClipboardPaste, Maximize2, Minus, Square, X } from "../ui/icons";
 import {
   api,
   AppUpdateInfo,
@@ -44,12 +44,15 @@ import { reducesMotionNow, useReduceMotion } from "./motion";
 import { countLabel, TabCount } from "./TabCount";
 import { useWords } from "../i18n/words";
 import { useChristmas } from "./christmas";
+import { useNostalgia } from "../theme/nostalgia/active";
 // Seasonal, and gone on 3 January: out of the first chunk, loaded only inside the date window
 // (christmasAvailable and the setting stay the gate below).
 const NatalLayer = React.lazy(() => import("../theme/natal/Natal").then((m) => ({ default: m.Natal })));
 const GreetingLayer = React.lazy(() =>
   import("../theme/natal/StatusGreeting").then((m) => ({ default: m.Greeting })),
 );
+const Nostalgia = React.lazy(() => import("../theme/nostalgia/Nostalgia").then((m) => ({ default: m.Nostalgia })));
+const StartMenu = React.lazy(() => import("../theme/nostalgia/StartMenu").then((m) => ({ default: m.StartMenu })));
 function Natal(props: React.ComponentProps<typeof NatalLayer>) {
   return (
     <React.Suspense fallback={null}>
@@ -103,6 +106,9 @@ const MainApp: React.FC = () => {
   const reduceMotion = useReduceMotion();
   // The Christmas layer exists only inside its date window and with the setting on.
   const christmas = useChristmas();
+  const nostalgia = useNostalgia();
+  // Windows of the Nostalgia era changed pages and tabs at once.
+  const still = reduceMotion || nostalgia;
   const urlInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeTab = useAppStore((s) => s.activeTab);
@@ -454,7 +460,13 @@ const MainApp: React.FC = () => {
         }}
       >
         {/* Fullscreen WebGL2 Op-Art Background */}
-        <OpArtCanvas />
+        {nostalgia ? (
+          <React.Suspense fallback={null}>
+            <Nostalgia />
+          </React.Suspense>
+        ) : (
+          <OpArtCanvas />
+        )}
         {christmas.available && (
           <Natal enabled={christmas.on} reduceMotion={reduceMotionSetting} paused={christmas.paused} />
         )}
@@ -466,6 +478,7 @@ const MainApp: React.FC = () => {
         <header
           className="notch-header-shell"
           data-platform={PLATFORM}
+          data-maximized={maximized || undefined}
           data-tauri-drag-region
         >
           <div className="notch-top-rim" />
@@ -485,7 +498,7 @@ const MainApp: React.FC = () => {
           {/* Center Top-Docked Notch (G1-continuous concave shoulder fillets + sliding Op-Art pill) */}
           <motion.nav
             layout
-            transition={reduceMotion ? { duration: 0 } : SPRING_UI}
+            transition={still ? { duration: 0 } : SPRING_UI}
             aria-label={t.app.mainNav}
             className="notch-dock"
           >
@@ -522,7 +535,7 @@ const MainApp: React.FC = () => {
                   {selected && (
                     <motion.span
                       layoutId="notch-active-pill"
-                      transition={reduceMotion ? { duration: 0 } : SPRING_UI}
+                      transition={still ? { duration: 0 } : SPRING_UI}
                       style={{
                         position: "absolute",
                         inset: 0,
@@ -535,7 +548,7 @@ const MainApp: React.FC = () => {
                   <span>{t.label}</span>
                   {/* No room at zero; it grows in when the queue gets work and rolls its digits. */}
                   {typeof t.badge === "number" && (
-                    <TabCount value={t.badge} selected={selected} reduceMotion={reduceMotion} />
+                    <TabCount value={t.badge} selected={selected} reduceMotion={still} />
                   )}
                 </button>
               );
@@ -654,10 +667,10 @@ const MainApp: React.FC = () => {
               <motion.div
                 key={activeTab}
                 custom={tabDirection}
-                variants={reduceMotion ? undefined : PAGE_VARIANTS}
-                initial={reduceMotion ? false : "enter"}
-                animate={reduceMotion ? undefined : "center"}
-                exit={reduceMotion ? undefined : "exit"}
+                variants={still ? undefined : PAGE_VARIANTS}
+                initial={still ? false : "enter"}
+                animate={still ? undefined : "center"}
+                exit={still ? undefined : "exit"}
                 transition={PAGE_ENTER}
                 style={{ height: "100%" }}
               >
@@ -679,6 +692,11 @@ const MainApp: React.FC = () => {
         <footer className="status-bar" data-natal-ground="">
           {/* Left: Total Speed + 60s Sparkline */}
           <div className="status-left">
+            {nostalgia && (
+              <React.Suspense fallback={null}>
+                <StartMenu onExit={() => void winClose()} />
+              </React.Suspense>
+            )}
             <FooterSpeed />
           </div>
 

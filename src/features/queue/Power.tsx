@@ -100,6 +100,12 @@ export async function step(
     deadline: seconds < 0 ? undefined : now + seconds * 1000,
   };
 }
+/** What stays after a poll that began at `current`, when the plan is now `latest`. */
+export function settle(current: State, latest: State, next: State): State {
+  // A confirmation pressed during the poll wins over the held answer. It only exists if the poll
+  // began held: `held` is also false in every ordinary poll before the queue ends.
+  return current.held && latest.held === false && next.held ? { ...next, held: false } : next;
+}
 function away() {
   return document.hidden || useLimiterStore.getState().gameMode.active;
 }
@@ -210,8 +216,7 @@ export function PowerNotice() {
           (args) => invoke<number>("tick_power", args),
         );
         const latest = usePower.getState();
-        // A confirmation pressed during the poll wins over the held answer.
-        if (latest.id === id) usePower.setState(latest.held === false && next.held ? { ...next, held: false } : next);
+        if (latest.id === id) usePower.setState(settle(current, latest, next));
       } finally {
         polling = false;
       }

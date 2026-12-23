@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
-import { AlertCircle, Check, ChevronDown, Download, Monitor, Smartphone } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Download, Monitor, Smartphone } from "../ui/icons";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, Delivery, MobileStatus, PhoneSession, safeListen } from "../lib/ipc";
 import {

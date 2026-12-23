@@ -1,7 +1,7 @@
 import {DateField} from "../../ui/DateField";
 import React, { useEffect, useState } from "react";
 import { useLimiterStore } from "../../stores/limiterStore";
-import { ChevronLeft, ChevronRight, Clock3, ListPlus, Rss } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock3, ListPlus, Rss } from "../../ui/icons";
 import { Button, Disclosure, NumberField, Toggle } from "../../ui/Primitives";
 import { CommitNumber } from "../../app/CommitNumber";
 import { formatDate, formatDateTime, formatDecimal } from "../../i18n";

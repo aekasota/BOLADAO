@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { setNostalgia } from "../theme/nostalgia/active";
 import { api, AppSettings, fallbackSettings, MediaMode, Preset } from "../lib/ipc";
 
 /**
@@ -22,6 +23,7 @@ interface SettingsState {
 function applyDomTheme(s: AppSettings) {
   if (typeof document === "undefined") return;
   document.documentElement.setAttribute("data-theme", s.theme);
+  setNostalgia(s.theme === "nostalgia");
   document.documentElement.setAttribute(
     "data-reduce-motion",
     s.reduce_motion ? "true" : "false"

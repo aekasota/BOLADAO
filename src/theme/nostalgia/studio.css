@@ -1,0 +1,1107 @@
+/* The Workshop, the clip editor of a link and what they leave in Download: a video editor of 2002.
+   Group boxes, check boxes and radio buttons on the right; the film, its ruler and the clips on the left. */
+[data-theme="nostalgia"] {
+  --st-i-add: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%23fff3b8'/%3E%3Cstop offset='1' stop-color='%23f0b93a'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop stop-color='%23a6ee7c'/%3E%3Cstop offset='1' stop-color='%232f9c1c'/%3E%3C/linearGradient%3E%3Cpath d='M.5 12.5v-9l1-1h4l1.5 1.5h5l1 1v2' fill='%23e8b84a' stroke='%238f6410'/%3E%3Cpath d='M.5 12.5l2.2-6h12.3l-2.2 6z' fill='url(%23a)' stroke='%23a87414'/%3E%3Cpath d='M10.5 8.5h2v2h2v2h-2v2h-2v-2h-2v-2h2z' fill='url(%23b)' stroke='%231b6b10'/%3E%3C/svg%3E");
+  --st-i-loop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%238dbbff'/%3E%3Cstop offset='1' stop-color='%231e56c8'/%3E%3C/linearGradient%3E%3Cpath d='M2 7.5C2 4.8 4 3 6.5 3H10V.7l4.3 3.6L10 7.9V5.6H6.5C5.3 5.6 4.6 6.4 4.6 7.5zM14 8.5c0 2.7-2 4.5-4.5 4.5H6v2.3l-4.3-3.6L6 8.1v2.3h3.5c1.2 0 1.9-.8 1.9-1.9z' fill='url(%23a)' stroke='%2312347f' stroke-width='.8' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --st-i-zoom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3CradialGradient id='a' cx='.35' cy='.3' r='.8'%3E%3Cstop stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%239cc6f2'/%3E%3C/radialGradient%3E%3Cpath d='M9.7 9.7l4.3 4.3' stroke='%237a4a12' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M10.2 9.7l3.8 3.8' stroke='%23e8a94c' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='6.5' cy='6.5' r='5' fill='url(%23a)' stroke='%233b5c8f' stroke-width='1.4'/%3E%3Cpath d='M6.5 4v5M4 6.5h5' stroke='%231e4fae' stroke-width='1.3'/%3E%3C/svg%3E");
+
+  /* Shared by every dialog of this kind but the command list, which has its own list view. */
+  .st-modal:not(.tools) {
+    /* One text size in the whole dialog, as the programs of the time had. */
+    --fs-md: var(--fs-sm);
+
+    color: #000;
+    font-size: 11px;
+
+    & .st-body > section {
+      padding: 13px 7px 14px 14px;
+      scrollbar-gutter: stable;
+    }
+    & .st-body .ui-btn {
+      height: 24px !important;
+      min-height: 0 !important;
+    }
+    & :is(small, .font-mono-num, .st-label) {
+      font-size: 11px;
+    }
+    & small {
+      color: #444;
+    }
+    & small[role="alert"] {
+      display: block;
+      min-height: 30px;
+      box-sizing: border-box;
+      padding: 7px 9px 6px 31px;
+      border: 1px solid #aca899;
+      color: #000;
+      background: var(--dl-icon-error) 7px 6px / 16px no-repeat, var(--nos-tip);
+      line-height: 15px;
+    }
+
+    /* Fields ------------------------------------------------------------------------------- */
+    & input:not([type="range"], [role="spinbutton"]) {
+      height: 24px;
+      padding: 0 6px;
+      border: 1px solid var(--nos-field);
+      border-radius: 0;
+      color: #000;
+      background: #fff;
+    }
+    & input:not([type="range"], [role="spinbutton"]):focus-visible {
+      border-color: #003c74;
+      outline: none;
+    }
+    & input[aria-invalid="true"]:not([role="spinbutton"]) {
+      border-color: #c8240e;
+      background: #fff4f1;
+    }
+    & input::placeholder {
+      color: #6d6d6d;
+      opacity: 1;
+    }
+    & .ui-number,
+    & button.bd-calendar-toggle {
+      height: 24px;
+      min-height: 0;
+    }
+    & button.bd-calendar-toggle {
+      gap: 6px;
+      padding-left: 5px;
+    }
+    & button.bd-calendar-toggle > svg {
+      width: 16px;
+      height: 16px;
+    }
+    & label:not(:has(> button)) {
+      gap: 3px;
+    }
+
+    /* Push buttons -------------------------------------------------------------------------- */
+    & button:not([class], [role]),
+    & .st-folder {
+      min-height: 24px;
+      padding: 3px 11px;
+      border: 1px solid #003c74;
+      border-radius: 3px;
+      color: #000;
+      background: var(--nos-push);
+      line-height: 16px;
+      cursor: default;
+    }
+    & :is(button:not([class], [role]), .st-folder):hover {
+      border-color: #003c74;
+      background: var(--nos-face-in), var(--nos-ring-hot);
+    }
+    & :is(button:not([class], [role]), .st-folder):active {
+      background: var(--nos-push-down);
+    }
+    & :is(button:not([class], [role]), .st-folder):focus-visible {
+      outline: 1px dotted #000;
+      outline-offset: -4px;
+    }
+    & button:not([class], [role])[aria-pressed="true"] {
+      color: #fff;
+      background: var(--nos-chosen);
+    }
+    & button:not([class], [role])[aria-pressed="true"]:focus-visible {
+      outline-color: #fff;
+    }
+    & button:not([class], [role]):disabled {
+      border-color: var(--nos-off-line);
+      color: var(--nos-off-text);
+      background: var(--nos-off-face);
+      opacity: 1;
+    }
+    & button:not([class], [role]):disabled svg {
+      filter: grayscale(1);
+      opacity: 0.5;
+    }
+    & .st-folder {
+      max-width: 100%;
+    }
+    /* An icon taller than the text does not make its button taller than the next one. */
+    & :is(button:not([class], [role]), .st-folder) > svg {
+      margin-block: -3px;
+    }
+
+    /* Flat ones, as in a tool bar */
+    & .st-icon {
+      width: 24px;
+      height: 24px;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      color: #000;
+      cursor: default;
+      transition: none;
+    }
+    & .st-icon:enabled:hover {
+      border-color: #cecec3;
+      color: #000;
+      background: linear-gradient(180deg, #fff 0, #fbfaf6 40%, #f1efe5 calc(100% - 3px), #dcd8c8);
+    }
+    & .st-icon:enabled:active {
+      border-color: #9d9c92;
+      background: linear-gradient(180deg, #d9d7cb 0, #e2e1d8 3px, #e6e5dd);
+    }
+    & .st-icon:focus-visible {
+      outline: 1px dotted #000;
+      outline-offset: -3px;
+    }
+    & .st-icon:disabled {
+      opacity: 1;
+    }
+    & .st-icon:disabled svg {
+      filter: grayscale(1);
+      opacity: 0.45;
+    }
+    & .st-icon-field {
+      border-color: #003c74;
+      background: var(--nos-push);
+    }
+    & .st-icon-field:enabled:hover {
+      border-color: #003c74;
+      background: var(--nos-face-in), var(--nos-ring-hot);
+    }
+    & .st-icon-field:enabled:active {
+      border-color: #003c74;
+      background: var(--nos-push-down);
+    }
+
+    & .st-text-action {
+      height: 18px;
+      color: #0046d5;
+      cursor: pointer;
+    }
+    & .st-text-action:enabled:hover {
+      text-underline-offset: 2px;
+    }
+    & .st-text-action:enabled:active {
+      color: #c00;
+    }
+    & .st-text-action:focus-visible {
+      outline: 1px dotted #000;
+      outline-offset: 1px;
+    }
+    & .st-text-action:disabled {
+      color: #7d7b6e;
+      opacity: 1;
+    }
+
+    /* One of a few: radio buttons. Several of many: check boxes. ------------------------------ */
+    & .st-line[role="group"] {
+      gap: 3px 15px;
+    }
+    & .st-line[role="group"] > button[aria-pressed] {
+      gap: 5px;
+      min-height: 22px;
+      padding: 0 2px 0 0;
+      justify-content: flex-start;
+      border: 0;
+      border-radius: 0;
+      color: #000;
+      background: none;
+      text-align: left;
+    }
+    & :is(.st-line[role="group"], .phone-destination) > button[aria-pressed]::before {
+      content: "";
+      flex: none;
+      box-sizing: border-box;
+      width: 13px;
+      height: 13px;
+      border: 1px solid #1d5281;
+      border-radius: 50%;
+      background: var(--nos-box);
+    }
+    & :is(.st-line[role="group"], .phone-destination) > button[aria-pressed]:hover::before {
+      box-shadow: var(--nos-radio-hot);
+    }
+    & :is(.st-line[role="group"], .phone-destination) > button[aria-pressed]:active::before {
+      background: var(--nos-box-down);
+      box-shadow: none;
+    }
+    & :is(.st-line[role="group"], .phone-destination) > button[aria-pressed="true"]::before {
+      background: var(--nos-dot) center / 5px 5px no-repeat, var(--nos-box);
+    }
+    & .st-line[role="group"] > button[aria-pressed]:focus-visible {
+      outline: 1px dotted #000;
+      outline-offset: 0;
+    }
+    /* "Download to" is one of two as well. Elsewhere it is a pair of buttons, hence the weight. */
+    & .phone-destination {
+      gap: 3px 15px;
+      margin: 0;
+      color: #000;
+    }
+    & .phone-destination > .ui-btn.ui-btn[aria-pressed] {
+      gap: 5px !important;
+      height: 22px !important;
+      padding: 0 2px 0 0 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      color: #000 !important;
+      background: none !important;
+      font-weight: 400 !important;
+    }
+    & .phone-destination > .ui-btn.ui-btn[aria-pressed]:disabled {
+      color: var(--nos-off-text) !important;
+    }
+    & .phone-destination > .ui-btn[aria-pressed]:disabled::before {
+      border-color: var(--nos-off-line);
+      background: #fff;
+      box-shadow: none;
+    }
+    & .phone-destination > .ui-btn[aria-pressed]:focus-visible {
+      outline: 1px dotted #000;
+      outline-offset: 0;
+    }
+    /* With two or more phones the second choice opens a list: the circle, then a drop-down field. */
+    & .phone-destination > .phone-pick-trigger.phone-pick-trigger[aria-pressed] {
+      position: relative;
+      isolation: isolate;
+      height: 24px !important;
+      padding-right: 2px !important;
+    }
+    & .phone-destination > .phone-pick-trigger::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 0 0 0 18px;
+      border: 1px solid var(--nos-field);
+      background: #fff;
+    }
+    & .phone-pick-trigger > svg:first-of-type {
+      margin-left: 6px;
+    }
+    & .phone-pick-trigger > .phone-pick-chevron {
+      box-sizing: border-box;
+      width: 17px;
+      height: 20px;
+      border: 1px solid #b0c4f5;
+      border-radius: 2px;
+      background: var(--nos-down) center / 9px 6px no-repeat, var(--nos-knob);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+      clip-path: none;
+    }
+    & .phone-pick-trigger:hover > .phone-pick-chevron {
+      background-image: var(--nos-down), var(--nos-knob-hot);
+    }
+    & .phone-pick-trigger:is(:active, [data-state="open"]) > .phone-pick-chevron {
+      background-image: var(--nos-down), var(--nos-knob-down);
+    }
+    & .phone-destination > .phone-pick-trigger[aria-pressed]:focus-visible {
+      outline: none;
+    }
+    & .phone-destination > .phone-pick-trigger:focus-visible > span {
+      outline: 1px dotted #000;
+      outline-offset: 1px;
+    }
+    & .st-out > .st-group:first-child > .st-line {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+      gap: 0 6px;
+    }
+    & .st-out > .st-group:first-child > .st-line > button::before {
+      border-color: #1c5180;
+      border-radius: 0;
+    }
+    & .st-out > .st-group:first-child > .st-line > button:hover::before {
+      box-shadow: var(--nos-box-hot);
+    }
+    & .st-out > .st-group:first-child > .st-line > button:active::before {
+      box-shadow: none;
+    }
+    & .st-out > .st-group:first-child > .st-line > button[aria-pressed="true"]::before {
+      background: var(--nos-tick) center / 7px 7px no-repeat, var(--nos-box);
+    }
+    /* The ready sizes fill the field below: buttons. */
+    & .st-group:has(> .st-size) > .st-line[role="group"] {
+      gap: 6px;
+    }
+    & .st-group:has(> .st-size) > .st-line[role="group"] > button {
+      min-width: 58px;
+      min-height: 24px;
+      padding: 3px 9px;
+      justify-content: center;
+      border: 1px solid #003c74;
+      border-radius: 3px;
+      background: var(--nos-push);
+    }
+    & .st-group:has(> .st-size) > .st-line[role="group"] > button::before {
+      display: none;
+    }
+    & .st-group:has(> .st-size) > .st-line[role="group"] > button:hover {
+      background: var(--nos-face-in), var(--nos-ring-hot);
+    }
+    & .st-group:has(> .st-size) > .st-line[role="group"] > button:active {
+      background: var(--nos-push-down);
+    }
+    & .st-group:has(> .st-size) > .st-line[role="group"] > button[aria-pressed="true"] {
+      color: #fff;
+      background: var(--nos-chosen);
+    }
+    & .st-group:has(> .st-size) > .st-line[role="group"] > button:focus-visible {
+      outline-offset: -4px;
+    }
+    & .st-size {
+      gap: 12px;
+    }
+
+    /* Group boxes: the title sits on the line. */
+    & .st-out > .st-group {
+      position: relative;
+      gap: 7px;
+      margin-top: 6px;
+      padding: 13px 11px 10px;
+      border: 1px solid var(--nos-group);
+      border-radius: 4px;
+    }
+    & .st-out > .st-group:first-child {
+      margin-top: 7px;
+    }
+    & .st-out > .st-group > b {
+      position: absolute;
+      top: -8px;
+      left: 8px;
+      padding: 0 3px;
+      color: var(--nos-group-title);
+      background: var(--nos-face);
+      font-weight: 400;
+      line-height: 15px;
+    }
+    & .st-group > .st-label {
+      line-height: 15px;
+    }
+    /* The name of the joined file depends on the choice above it: one box for both. */
+    & .st-out > .st-group:has(+ label) {
+      padding-bottom: 7px;
+      border-bottom: 0;
+      border-radius: 4px 4px 0 0;
+    }
+    & .st-out > .st-group + label {
+      margin-top: -11px;
+      padding: 0 11px 11px;
+      border: 1px solid var(--nos-group);
+      border-top: 0;
+      border-radius: 0 0 4px 4px;
+    }
+
+    /* Collapsible sections: the tasks of the side pane. */
+    & .ui-disclosure {
+      border: 0;
+    }
+    & .ui-disclosure-summary {
+      min-height: 25px;
+      padding: 0 3px 0 10px;
+      border-radius: 4px 4px 0 0;
+      color: #215dc6;
+      background: linear-gradient(90deg, #fff 0, #fff 24%, #c6d3f7);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    & .ui-disclosure-summary:hover {
+      color: #2a6fe8;
+    }
+    & .ui-disclosure-summary:focus-visible {
+      outline: 1px dotted #000;
+      outline-offset: -2px;
+    }
+    & .ui-disclosure-body:not([hidden]) {
+      gap: 9px;
+      padding: 10px 11px 12px;
+      border: 1px solid #fff;
+      border-top: 0;
+      background: #eff3ff;
+      animation: st-open 160ms ease-out;
+    }
+
+    /* Notices -------------------------------------------------------------------------------- */
+    & .st-notice {
+      align-items: baseline;
+      gap: 2px 8px;
+      color: #333;
+      line-height: 15px;
+    }
+    & .st-notice[data-tone="warn"] {
+      padding: 6px 9px 6px 7px;
+      border: 1px solid #aca899;
+      color: #000;
+      background: var(--nos-tip);
+    }
+    & .st-notice > svg {
+      align-self: flex-start;
+      margin: 0;
+    }
+    & .st-body .st-notice[data-tone="warn"] > svg {
+      background: var(--dl-icon-warn) center / contain no-repeat;
+    }
+    /* The link editor says "Draft saved" in the same line as its warnings. */
+    & .st-body .st-notice[data-done] > svg {
+      background-image: var(--dl-icon-info);
+    }
+    & .st-body .st-notice[data-tone="warn"] > svg > * {
+      display: none;
+    }
+    & .st-notice-actions {
+      margin: 0;
+      align-items: baseline;
+    }
+    & .st-notice-actions .st-text-action {
+      height: 15px;
+      line-height: 15px;
+    }
+    & .st-alerts {
+      flex: none;
+      gap: 0;
+      padding: 0;
+      border-top: 1px solid #aca899;
+      background: var(--nos-tip);
+    }
+    & .st-alerts > .st-notice {
+      padding: 7px 12px;
+      border: 0;
+      background: none;
+    }
+    & .st-alerts > .st-notice + .st-notice {
+      border-top: 1px solid #e4dfc0;
+    }
+
+    /* Status line ------------------------------------------------------------------------------ */
+    & > footer {
+      min-height: 41px;
+      padding: 7px 10px 7px 14px;
+      background: linear-gradient(#f3f1e6, var(--nos-face) 5px);
+    }
+    & .st-reason {
+      color: #000;
+    }
+    & .st-reason[data-tone="info"] {
+      color: #444;
+    }
+    & .st-confirm {
+      padding: 2px 0 2px 28px;
+      background: var(--dl-icon-warn) 0 center / 20px no-repeat;
+      line-height: 18px;
+    }
+  }
+
+  /* Its list hangs from the field, not from the circle before it, and looks like the one of any
+     drop-down: black edge, no shadow, the current line in blue. */
+  &:has(.st-modal .phone-destination > .phone-pick-trigger[data-state="open"]) .phone-pick-menu.op-panel {
+    gap: 0;
+    min-width: calc(var(--radix-popover-trigger-width) - 18px);
+    margin-left: 18px;
+    padding: 0;
+    border-color: #000;
+    box-shadow: none;
+    animation: none;
+  }
+  &:has(.st-modal .phone-destination > .phone-pick-trigger[data-state="open"]) .phone-pick-menu.op-panel .lang-pop-check {
+    display: none;
+  }
+  &:has(.st-modal .phone-destination > .phone-pick-trigger[data-state="open"]) .phone-pick-menu.op-panel:not(:hover, :has(:focus-visible)) .lang-pop-row[data-selected="true"] {
+    color: #fff;
+    background: var(--nos-select);
+  }
+
+  /* Start: nothing open, or reading the files. */
+  .st-start {
+    gap: 7px;
+    min-height: 236px;
+    color: #444;
+  }
+  .st-start > svg {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 4px;
+  }
+  .st-start-title {
+    color: #000;
+    font-size: 12px;
+  }
+  .st-start .ui-btn {
+    margin-top: 7px;
+  }
+  .op-skeleton.st-start-bar {
+    position: relative;
+    box-sizing: border-box;
+    width: 236px;
+    height: 14px;
+    margin-top: 3px;
+    padding: 2px;
+    border: 1px solid #686868;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: none;
+    overflow: hidden;
+  }
+  .op-skeleton.st-start-bar::before {
+    content: "";
+    display: block;
+    height: 100%;
+    background: var(--nos-gaps) 0 0 / 50px 100% no-repeat, var(--nos-green) 0 0 / 48px 100% no-repeat;
+    background-position-x: calc((100% + 100px) * var(--nos-run) - 50px);
+    background-position-x: round(calc((100% + 100px) * var(--nos-run) - 50px), 10px);
+    animation: nos-run 2.4s linear infinite;
+  }
+  .op-skeleton.st-start-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 3px;
+    box-shadow: inset 0 1px 1px #bebebe, inset 0 0 0 1px #efefef;
+  }
+
+  /* The tool bar: "Add files" is flat, with its icon. */
+  .st-modal[data-studio] > header .st-line > .ui-btn {
+    gap: 6px !important;
+    padding: 0 9px 0 6px !important;
+    border-color: transparent !important;
+    background: none !important;
+  }
+  .st-modal[data-studio] > header .st-line > .ui-btn:hover:enabled {
+    border-color: #cecec3 !important;
+    background: linear-gradient(180deg, #fff 0, #fbfaf6 40%, #f1efe5 calc(100% - 3px), #dcd8c8) !important;
+  }
+  .st-modal[data-studio] > header .st-line > .ui-btn:active:enabled {
+    border-color: #9d9c92 !important;
+    background: linear-gradient(180deg, #d9d7cb 0, #e2e1d8 3px, #e6e5dd) !important;
+  }
+  .st-modal[data-studio] > header .st-line > .ui-btn > svg {
+    width: 18px;
+    height: 18px;
+    background: var(--st-i-add) center / contain no-repeat;
+  }
+  .st-modal[data-studio] > header .st-line > .ui-btn > svg > * {
+    display: none;
+  }
+  .st-modal[data-studio] > header .st-status {
+    margin-right: 8px;
+  }
+
+  /* The film ----------------------------------------------------------------------------------- */
+  .st-modal .st-meta {
+    margin-top: -3px;
+    color: #333;
+  }
+  /* The bar over the film belongs to it: no gap between them. */
+  .st-modal .st-transport {
+    gap: 2px;
+    min-height: 30px;
+    margin-bottom: -11px;
+    padding: 2px 4px;
+    border: 1px solid var(--nos-field);
+    border-bottom: 0;
+    background: linear-gradient(#f6f9ff, #dfe8fc 45%, #c9d7f8);
+  }
+  .st-modal.link-editor .st-transport {
+    margin-bottom: -9px;
+  }
+  .st-modal .st-transport .st-readout {
+    padding: 2px 8px;
+    border: 1px solid;
+    border-color: #8ba0c4 #fff #fff #8ba0c4;
+    background: #fff;
+    line-height: 14px;
+  }
+  .st-modal:not(.tools) .st-transport > button:not([class]) {
+    gap: 5px;
+    padding: 3px 7px 3px 5px;
+    border-color: transparent;
+    background: none;
+  }
+  .st-modal:not(.tools) .st-transport > button .font-mono-num {
+    color: #000;
+  }
+  .st-modal:not(.tools) .st-transport > button:not([class])::before {
+    content: "";
+    flex: none;
+    width: 16px;
+    height: 16px;
+    background: var(--st-i-zoom) center / contain no-repeat;
+  }
+  .st-modal:not(.tools) .st-transport > button[aria-pressed]:not([class])::before {
+    background-image: var(--st-i-loop);
+  }
+  .st-modal:not(.tools) .st-transport > button:not([class]):hover {
+    border-color: #a9bde8;
+    background: linear-gradient(#fff, #e6eefe);
+  }
+  .st-modal:not(.tools) .st-transport > button:not([class]):active,
+  .st-modal:not(.tools) .st-transport > button[aria-pressed="true"]:not([class]) {
+    border-color: #6d8bd0;
+    color: #000;
+    background: linear-gradient(#a9c0ef, #c5d6f8 4px, #d5e2fb);
+  }
+  .st-modal:not(.tools) .st-transport > button:not([class]):focus-visible {
+    outline-color: #000;
+    outline-offset: -3px;
+  }
+
+  /* Room at both ends for a handle and for half of a label. */
+  .st-modal .st-track {
+    padding: 0 20px;
+    border: 1px solid var(--nos-field);
+    overflow-y: hidden;
+    background: linear-gradient(#dfe8fb, #dfe8fb 51px, #7f9db9 51px, #7f9db9 52px, #f6f4ea 52px);
+  }
+  .st-modal .timeline {
+    border-radius: 0;
+    background: linear-gradient(transparent 29px, #8fa9dc 29px 30px, transparent 30px);
+    overflow: visible;
+    isolation: isolate;
+    cursor: default;
+  }
+  /* No sound to draw: the frames of the film. */
+  .st-modal .timeline:not(:has(.st-wave)) {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 42'%3E%3Cpath d='M0 0h56v42H0z' fill='%2333405c'/%3E%3Cpath d='M1.5 7.5h53v27h-53z' fill='%23c9dbfb' stroke='%231b2438'/%3E%3Cpath d='M4 2h4v3H4zM12 2h4v3h-4zM20 2h4v3h-4zM28 2h4v3h-4zM36 2h4v3h-4zM44 2h4v3h-4zM52 2h3v3h-3zM4 37h4v3H4zM12 37h4v3h-4zM20 37h4v3h-4zM28 37h4v3h-4zM36 37h4v3h-4zM44 37h4v3h-4zM52 37h3v3h-3z' fill='%23f4f7ff'/%3E%3C/svg%3E") 0 9px / 56px 42px repeat-x;
+  }
+  .st-modal .timeline .st-wave {
+    inset: 11px 0 18px;
+    background: linear-gradient(#5c86dc, #1d459f 50%, #5c86dc);
+  }
+  .st-modal .time-selection {
+    bottom: 16px;
+    border: 0;
+    background: none;
+    box-shadow: inset 0 0 0 1px #2a55b5;
+    outline: 20000px solid rgba(236, 233, 216, 0.74);
+    clip-path: inset(0 -20000px);
+  }
+  .st-modal .time-selection div {
+    height: 10px;
+    border: solid #1a3f94;
+    border-width: 1px 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Cpath d='M1 1h1v1H1z' fill='%230f3a8f'/%3E%3Cpath d='M2 2h1v1H2z' fill='%23cfe0ff'/%3E%3C/svg%3E") center / 4px 4px, linear-gradient(#7fa8f0, #3a6fd2 55%, #2a5dc4);
+    background-clip: content-box, border-box;
+    padding: 2px 0;
+    cursor: move;
+  }
+  /* The handles stand outside the clip: the line of the needle at 0:00 passes beside them, and the two
+     never cover each other, however short the clip. */
+  .st-modal .timeline .time-handle {
+    z-index: 1;
+    height: 51px;
+    transform: translateX(-100%);
+    --st-grip: linear-gradient(90deg, #f4f8ff, #cddbfb 45%, #a3bbef);
+    border: 1px solid #1a3f94;
+    border-radius: 2px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 9'%3E%3Cpath d='M0 0L5 4.5 0 9z'/%3E%3C/svg%3E") 3px 21px / 5px 9px no-repeat, var(--st-grip);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+  }
+  .st-modal .timeline .time-handle[data-handle="out"] {
+    transform: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 9'%3E%3Cpath d='M5 0L0 4.5 5 9z'/%3E%3C/svg%3E"), var(--st-grip);
+    background-position-x: 2px, 0;
+  }
+  .st-modal .timeline .time-handle::after {
+    display: none;
+  }
+  .st-modal .timeline .time-handle:hover {
+    --st-grip: linear-gradient(90deg, #fff, #e9f0ff 45%, #c6d6fa);
+    box-shadow: inset 0 0 0 1px #fff;
+  }
+  .st-modal .timeline .time-handle:active {
+    --st-grip: linear-gradient(90deg, #b7c8f0, #a7bdec 45%, #8fa9e2);
+    box-shadow: inset 0 0 0 1px #6f8fd8;
+  }
+  .st-modal .timeline .time-handle:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -3px;
+  }
+  /* The needle: its light edges go under the handles, the line and the head over them. */
+  .st-modal .timeline i {
+    width: 1px;
+    background: none;
+    box-shadow: 1px 0 rgba(255, 255, 255, 0.75), -1px 0 rgba(255, 255, 255, 0.75);
+  }
+  .st-modal .timeline i::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0 -5px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E%3ClinearGradient id='a' x2='1'%3E%3Cstop stop-color='%23fff'/%3E%3Cstop offset='.55' stop-color='%23dfe5f5'/%3E%3Cstop offset='1' stop-color='%238f9fc8'/%3E%3C/linearGradient%3E%3Cpath d='M1.5.5h8v5.2L5.5 10 1.5 5.7z' fill='url(%23a)' stroke='%23142d70'/%3E%3Cpath d='M2.5 5.3V1.5h6' fill='none' stroke='%23fff'/%3E%3C/svg%3E") center top / 11px 11px no-repeat, linear-gradient(#000, #000) center / 1px 100% no-repeat;
+  }
+
+  /* The ruler: each mark stands on its own time. */
+  .st-modal .st-scrub .st-ticks {
+    inset: auto 0 0;
+    height: 15px;
+    color: #333;
+    font-size: 10px;
+  }
+  .st-modal .st-scrub .st-ticks span {
+    position: relative;
+    flex: 1 1 0;
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+    padding-top: 4px;
+    line-height: 11px;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+  .st-modal .st-scrub .st-ticks span::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 100%;
+    height: 4px;
+    background:
+      linear-gradient(#4d6791, #4d6791) 0 0 / 1px 4px no-repeat,
+      linear-gradient(90deg, #7d92b3 1px, transparent 1px) 0 0 / 20% 2px repeat-x;
+  }
+  .st-modal .st-scrub .st-ticks span:last-child {
+    flex: none;
+    width: 0;
+    transform: none;
+  }
+  .st-modal .st-scrub .st-ticks span:last-child::before {
+    left: 0;
+    width: 1px;
+  }
+
+  /* The frame under the mouse */
+  .st-modal .st-frame {
+    padding: 3px 3px 1px;
+    border: 1px solid #000;
+    border-radius: 0;
+    color: #000;
+    background: var(--nos-tip);
+    box-shadow: 2px 2px 2px rgba(0, 0, 0, 0.3);
+    line-height: 15px;
+  }
+  .st-modal .st-frame video {
+    margin-bottom: 1px;
+    border-radius: 0;
+  }
+
+  .st-marks {
+    gap: 6px 12px;
+  }
+  .st-mark {
+    gap: 3px;
+  }
+  .st-mark-row {
+    gap: 4px;
+  }
+
+  /* Clips: a list view. ------------------------------------------------------------------------ */
+  .st-parts,
+  .st-modal.link-editor .link-editor-list {
+    padding: 1px;
+    border: 1px solid var(--nos-field);
+    background: #fff;
+  }
+  .st-parts > div:not([data-windowed]) {
+    gap: 0 !important;
+  }
+  .st-modal .st-part {
+    gap: 0;
+    min-height: 24px;
+  }
+  .st-modal:not(.tools) .st-part .st-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .st-modal:not(.tools) .st-part-main {
+    gap: 7px;
+    height: 22px;
+    margin-right: 3px;
+    padding: 0 7px 0 5px;
+    border: 0;
+    border-radius: 0;
+    color: #000;
+    background: none;
+    cursor: default;
+    transition: none;
+  }
+  .st-modal:not(.tools) .st-part-main[aria-pressed="true"] {
+    color: #fff;
+    background: var(--nos-select);
+  }
+  .st-modal:not(.tools) .st-part-main:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -1px !important;
+  }
+  .st-modal:not(.tools) .st-part-main[aria-pressed="true"]:focus-visible {
+    outline-color: #ce953a;
+  }
+  .st-modal .st-part-label {
+    font-weight: 400;
+  }
+
+  /* Outputs: the same list, with the small box that opens a branch. */
+  .st-modal .st-outputs {
+    padding: 1px;
+    border: 1px solid var(--nos-field);
+    border-radius: 0;
+    background: #fff;
+  }
+  .st-outputs > div:not([data-windowed]) {
+    gap: 0 !important;
+  }
+  .st-modal .st-output-head {
+    gap: 7px;
+    min-height: 22px;
+    padding: 2px 7px 2px 6px;
+    border-radius: 0;
+    cursor: default;
+  }
+  .st-modal .st-output-head:hover {
+    background: #eef3fc;
+  }
+  .st-modal .st-output[data-open] .st-output-head {
+    color: #fff;
+    background: var(--nos-select);
+  }
+  .st-modal .st-output[data-open] .st-output-head :is(.st-output-note, .st-output-flag) {
+    color: #fff;
+  }
+  .st-modal .st-output-head:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -1px !important;
+  }
+  .st-modal .st-output[data-open] .st-output-head:focus-visible {
+    outline-color: #ce953a;
+  }
+  .st-output-chevron {
+    width: 9px;
+    height: 9px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3ClinearGradient id='a' x2='1' y2='1'%3E%3Cstop stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23cfcbbb'/%3E%3C/linearGradient%3E%3Cpath d='M.5.5h8v8h-8z' fill='url(%23a)' stroke='%237898b5'/%3E%3Cpath d='M2 4.5h5M4.5 2v5' stroke='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: none;
+  }
+  .st-output-chevron > * {
+    display: none;
+  }
+  .st-output[data-open] .st-output-chevron {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3ClinearGradient id='a' x2='1' y2='1'%3E%3Cstop stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23cfcbbb'/%3E%3C/linearGradient%3E%3Cpath d='M.5.5h8v8h-8z' fill='url(%23a)' stroke='%237898b5'/%3E%3Cpath d='M2 4.5h5' stroke='%23000'/%3E%3C/svg%3E");
+    transform: none;
+  }
+  .st-output-flag {
+    color: #0046d5;
+  }
+  .st-modal .st-output-cpu {
+    padding: 0 7px 3px 22px;
+    color: #555;
+  }
+  .st-output-body {
+    gap: 7px;
+    padding: 7px 8px 9px 22px;
+  }
+  .st-output-body {
+    border-bottom: 1px solid #e3e1d3;
+  }
+
+  .st-sub {
+    min-height: 24px;
+  }
+  .st-sub:not(:has(> .st-icon)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  /* The X that removes something is red. */
+  .st-sub > .st-icon,
+  .link-cut-row button:last-of-type {
+    --nos-icon-color: inline;
+  }
+  .st-gif {
+    padding: 3px;
+    border: 1px solid #aca899;
+    border-radius: 0;
+    background: #fff;
+  }
+
+  /* Tags --------------------------------------------------------------------------------------- */
+  .meta-form {
+    gap: 9px;
+  }
+  .meta-form label {
+    color: #000;
+  }
+  /* "Remove cover": a link, like the other actions in words. "Reset": a button, like the one before it. */
+  .meta-form > .ui-btn.ui-btn.ui-btn {
+    justify-self: start;
+    height: 18px !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    color: #0046d5 !important;
+    background: none !important;
+    cursor: pointer !important;
+  }
+  .meta-form > .ui-btn:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .meta-form > .ui-btn.ui-btn.ui-btn:active {
+    color: #c00 !important;
+  }
+  .meta-form > .ui-btn:focus-visible {
+    outline-offset: 1px;
+  }
+  .meta-form > .st-line > .ui-btn[data-variant="ghost"] {
+    border-color: #003c74 !important;
+    background: var(--nos-push) !important;
+  }
+  .meta-form > .st-line > .ui-btn[data-variant="ghost"]:hover {
+    border-color: #003c74 !important;
+    background: var(--nos-face-in), var(--nos-ring-hot) !important;
+  }
+  .meta-form > .st-line > .ui-btn[data-variant="ghost"]:focus-visible {
+    outline-offset: -4px;
+    background: var(--nos-face-in), var(--nos-ring-default) !important;
+  }
+  .meta-form > .st-line > .ui-btn[data-variant="ghost"]:active {
+    border-color: #003c74 !important;
+    background: var(--nos-push-down) !important;
+  }
+  .st-modal:not(.tools) .meta-input .st-input {
+    padding-right: 23px;
+  }
+  .st-modal:not(.tools) .meta-input button {
+    right: 2px;
+    width: 17px;
+    height: 20px;
+    min-height: 0;
+    padding: 0;
+    border: 1px solid #b0c4f5;
+    border-radius: 2px;
+    color: #4d6185;
+    background: var(--nos-knob);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  }
+  .st-modal:not(.tools) .meta-input button:hover {
+    color: #2c3f63;
+    background: var(--nos-knob-hot);
+  }
+  .st-modal:not(.tools) .meta-input button:is(:active, [aria-pressed="true"]) {
+    color: #2c3f63;
+    background: var(--nos-knob-down);
+  }
+  .st-modal:not(.tools) .meta-input button:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -3px;
+  }
+  .meta-input button svg {
+    width: 9px;
+    height: 9px;
+  }
+  .cover-image {
+    border: 4px solid #fff;
+    border-radius: 0;
+    outline: 1px solid #aca899;
+    outline-offset: -1px;
+  }
+
+  /* The clip editor of a link -------------------------------------------------------------------- */
+  .st-modal.link-editor .st-body > section {
+    padding: 12px 7px 13px 14px;
+  }
+  .st-modal.link-editor .link-editor-list {
+    gap: 0;
+    margin: 0;
+  }
+  .st-modal.link-editor .link-editor-list > button:not([class]) {
+    min-height: 22px;
+    padding: 2px 7px 2px 6px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .st-modal.link-editor .link-editor-list > button[aria-pressed="true"]:not([class]) {
+    background: var(--nos-select);
+  }
+  .st-modal.link-editor .link-editor-list > button:focus-visible {
+    outline-offset: -1px;
+  }
+  .st-modal.link-editor .link-editor-list > button[aria-pressed="true"]:focus-visible {
+    outline-color: #ce953a;
+  }
+
+  /* In Download: the clips that came back from the editor. ---------------------------------------- */
+  .link-cuts {
+    color: #333;
+  }
+  .link-cuts-title {
+    color: #000;
+  }
+  .link-cuts-body {
+    gap: 8px;
+    padding: 0;
+    border: 0;
+  }
+  .link-cuts-body small {
+    color: #444;
+  }
+  .link-cuts input:not([role="spinbutton"]) {
+    height: 24px;
+    padding: 0 6px;
+    border: 1px solid var(--nos-field);
+    border-radius: 0;
+    color: #000;
+    background: #fff;
+  }
+  .link-cut-row {
+    gap: 3px 4px;
+  }
+  .link-cut-row button {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 3px 4px;
+    border: 1px solid #003c74;
+    border-radius: 3px;
+    color: #000;
+    background: var(--nos-push);
+    cursor: default;
+  }
+  .link-cut-row button:first-of-type {
+    padding: 3px 9px;
+    color: #000;
+  }
+  .link-cut-row button > svg {
+    margin: -3px;
+  }
+  .link-cut-row button:enabled:hover {
+    border-color: #003c74;
+    background: var(--nos-face-in), var(--nos-ring-hot);
+  }
+  .link-cut-row button:enabled:active {
+    background: var(--nos-push-down);
+  }
+  .link-cut-row button:disabled {
+    border-color: var(--nos-off-line);
+    color: var(--nos-off-text);
+    background: var(--nos-off-face);
+    opacity: 1;
+  }
+  .link-cut-row button:disabled svg {
+    filter: grayscale(1);
+    opacity: 0.45;
+  }
+  .link-cuts .link-cut-row button:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+  }
+  .link-cuts input:focus-visible {
+    border-color: #003c74;
+    outline: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .st-modal .ui-disclosure-body:not([hidden]),
+    .op-skeleton.st-start-bar::before {
+      animation: none;
+      --nos-run: 0.5;
+    }
+  }
+  &[data-reduce-motion="true"] .st-modal .ui-disclosure-body:not([hidden]),
+  &[data-reduce-motion="true"] .op-skeleton.st-start-bar::before {
+    animation: none;
+    --nos-run: 0.5;
+  }
+}
+@keyframes st-open {
+  from {
+    opacity: 0;
+  }
+}

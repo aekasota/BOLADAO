@@ -142,8 +142,34 @@
   --bubble-out-meta: #615F5C;
 }
 
+/* Nostalgia: a music app of the early 2000s. The rest of the look is in theme/nostalgia. */
+[data-theme="nostalgia"] {
+  color-scheme: light;
+  --op-a: #316AC5;
+  --op-b: #ECE9D8;
+  --bg: #ECE9D8;
+  --surface-1: #ECE9D8;
+  --surface-2: #FFFFFF;
+  --line: #ACA899;
+  --text: #000000;
+  --text-2: #333333;
+  --text-3: #55534A;
+  --accent: #316AC5;
+  --accent-hover: #285CB0;
+  --accent-text: #003399;
+  --on-accent: #FFFFFF;
+  --warn: #8A4B00;
+  --ok: #1B6E12;
+  --stripe-fg: #2EBB2E;
+  --stripe-bg: #FFFFFF;
+  --media-bg: #000000;
+  --snow: #FFFFFF;
+  --snow-edge: rgba(0, 51, 153, 0.28);
+  --bubble-out-meta: #8F8D88;
+}
+
 /* Derived from each theme where it is declared. --track is the empty part of a slider or a
-   progress rail: at least 3:1 against bg, surface-1 and surface-2 in all five themes. A sent
+   progress rail: at least 3:1 against bg, surface-1 and surface-2 in every theme. A sent
    chat bubble inverts the theme; its time (--bubble-out-meta, per theme) keeps 4.5:1 on it. */
 :root,
 [data-theme] {

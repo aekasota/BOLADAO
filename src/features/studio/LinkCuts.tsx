@@ -1,6 +1,6 @@
 import React, {useRef,useState} from "react";
 import {api, DownloadSpec, ProbeResult, Delivery} from "../../lib/ipc";
-import {Scissors,ArrowUp, Clock3, X} from "lucide-react";
+import {Scissors,ArrowUp, Clock3, X} from "../../ui/icons";
 import {Button,Tooltip} from "../../ui/Primitives";
 import {clock,studioError} from "./model";
 import {useLang} from "../../i18n";

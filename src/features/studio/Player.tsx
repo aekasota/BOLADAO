@@ -4,6 +4,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { LibraryEntry } from "../../lib/ipc";
 import { Asset, studioError } from "./model";
 import { useWords } from "../../i18n/words";
+import { PLATFORM } from "../../lib/platform";
+import { useNostalgia } from "../../theme/nostalgia/active";
+
+const Visualizer = React.lazy(() => import("../../theme/nostalgia/Visualizer").then((m) => ({ default: m.Visualizer })));
 
 export function Player({
   entry,
@@ -42,6 +46,7 @@ export function Player({
       window.removeEventListener("boladao-studio", pause);
     };
   }, [entry.primary_path]);
+  const nostalgia = useNostalgia() && PLATFORM === "windows";
   const items = entries.filter((e) => e.file_exists),
     idx = items.findIndex((i) => i.id === entry.id);
   return (
@@ -66,6 +71,11 @@ export function Player({
               detail={[entry.channel_or_artist,entry.format_badge].filter(Boolean).join(" · ")}
               wave={entry.waveform_url??undefined}
               artwork={entry.thumb_url??undefined}
+              visual={nostalgia && (
+                <React.Suspense fallback={<div className="nos-visual"><div className="nos-visual-screen" /><div className="nos-visual-bar" /></div>}>
+                  <Visualizer mediaRef={video} />
+                </React.Suspense>
+              )}
               navigation={{
                 previous:idx>0?()=>select(items[idx-1]):undefined,
                 next:idx<0?undefined:items[idx+1]?()=>select(items[idx+1]):nextPage

@@ -1,4 +1,6 @@
-// Novidades da 2.0.0. Textos em [pt, en, es], para usar com w(...item.title).
+// Novidades, da versão mais nova para a mais antiga. Textos em [pt, en, es], para usar com w(...item.title).
+import { PLATFORM } from "../lib/platform";
+
 type Words = [string, string, string];
 export type NewsAction = { command: string } | { screen: "sources" | "time" } | { settings: string };
 export type NewsItem = {
@@ -11,16 +13,40 @@ export type NewsItem = {
   christmas?: true;
 };
 
-export const NEWS_TITLE: Words = ["Novidades da 2.0.0", "What’s new in 2.0.0", "Novedades de la 2.0.0"];
+export const NEWS_TITLE: Words = ["Novidades da 2.1.0", "What’s new in 2.1.0", "Novedades de la 2.1.0"];
+/** Over the older items: whoever skipped 2.0.0 sees them for the first time. */
+export const NEWS_BEFORE: Words = ["Chegou na 2.0.0", "Arrived in 2.0.0", "Llegó en la 2.0.0"];
+
+export const NEWS_2_1_0: NewsItem[] = [
+  {
+    id: "nostalgia",
+    title: ["Tema Nostalgia", "Nostalgia theme", "Tema Nostalgia"],
+    // The visualizations read the sound of the player, which only works on Windows.
+    body:
+      PLATFORM === "windows"
+        ? [
+            "O Boladão como um programa de 2001: menu Iniciar, papel de parede e visualizações que dançam com a música.",
+            "Boladão as a program from 2001: a Start menu, a desktop picture and visualizations that dance to the music.",
+            "Boladão como un programa de 2001: menú Inicio, fondo de escritorio y visualizaciones que bailan con la música.",
+          ]
+        : [
+            "O Boladão como um programa de 2001: janelas azuis, menu Iniciar e papel de parede.",
+            "Boladão as a program from 2001: blue windows, a Start menu and a desktop picture.",
+            "Boladão como un programa de 2001: ventanas azules, menú Inicio y fondo de escritorio.",
+          ],
+    action: ["Abrir Aparência", "Open Appearance", "Abrir Apariencia"],
+    run: { settings: "appearance" },
+  },
+];
 
 export const NEWS_2_0_0: NewsItem[] = [
   {
     id: "phone",
-    title: ["Conversa com o celular", "Chat with your phone", "Conversa con el teléfono"],
+    title: ["Boladão no celular", "Boladão on your phone", "Boladão en el teléfono"],
     body: [
-      "Cada celular vira uma conversa com textos, links e arquivos trocados pela rede local.",
-      "Each phone becomes a conversation with the texts, links and files you exchange over the local network.",
-      "Cada teléfono se convierte en una conversación con textos, enlaces y archivos compartidos por la red local.",
+      "Na mesma rede, baixe pelo celular e passe arquivos entre ele e o computador, sem instalar nada.",
+      "On the same network, download from your phone and move files between it and the computer, with nothing to install.",
+      "En la misma red, descarga desde el teléfono y pasa archivos entre él y el equipo, sin instalar nada.",
     ],
     action: ["Abrir Celulares", "Open Phones", "Abrir Teléfonos"],
     run: { command: "phone" },

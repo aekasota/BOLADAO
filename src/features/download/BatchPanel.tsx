@@ -1,6 +1,6 @@
 import React from "react";
 import { motion } from "motion/react";
-import { Film, ListPlus, Music } from "lucide-react";
+import { Film, ListPlus, Music } from "../../ui/icons";
 import type { MediaMode } from "../../lib/ipc";
 import { useT } from "../../i18n";
 import { useReduceMotion } from "../../app/motion";

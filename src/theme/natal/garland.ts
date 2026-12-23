@@ -35,7 +35,9 @@ export type Bulb = {
 };
 
 export type Garland = {
-  /** Wire spans: for each span x0, x1, the control point's y (they all start and end at ANCHOR_Y). */
+  /** Height where every span starts and ends. */
+  y: number;
+  /** Wire spans: for each span x0, x1, the control point's y. */
   spans: Array<{ x0: number; x1: number; cy: number }>;
   bulbs: Bulb[];
 };
@@ -48,9 +50,10 @@ export function spanCount(width: number): number {
 /**
  * The garland for a window `width` wide: equal spans, each a quadratic curve whose lowest
  * point is its sag below the anchor, three bulbs per span hanging straight down. Bulb indices
- * start at 1 from the left; the hole's bulb is 0.
+ * start at 1 from the left; the hole's bulb is 0. `drop` hangs everything that much lower.
  */
-export function garland(width: number): Garland {
+export function garland(width: number, drop = 0): Garland {
+  const y = ANCHOR_Y + drop;
   const n = spanCount(width);
   const spans: Garland["spans"] = [];
   const bulbs: Bulb[] = [];
@@ -58,16 +61,16 @@ export function garland(width: number): Garland {
     const x0 = (k * width) / n;
     const x1 = ((k + 1) * width) / n;
     const sag = SAGS[k % SAGS.length];
-    const cy = ANCHOR_Y + 2 * sag;
+    const cy = y + 2 * sag;
     spans.push({ x0, x1, cy });
     for (const t of BULB_AT) {
       const u = 1 - t;
       const x = u * u * x0 + 2 * u * t * ((x0 + x1) / 2) + t * t * x1;
-      const wireY = u * u * ANCHOR_Y + 2 * u * t * cy + t * t * ANCHOR_Y;
+      const wireY = u * u * y + 2 * u * t * cy + t * t * y;
       bulbs.push({ x, wireY, gx: x, gy: wireY + GLASS_DROP, index: bulbs.length + 1 });
     }
   }
-  return { spans, bulbs };
+  return { y, spans, bulbs };
 }
 
 /** Bottom of the lowest bulb's glass, in CSS px from the top. */

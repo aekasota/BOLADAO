@@ -16,7 +16,7 @@ import {
   FolderOpen,
   Link as LinkIcon,
   SlidersHorizontal,
-} from "lucide-react";
+} from "../../ui/icons";
 import { create } from "zustand";
 import { api, type PhoneEvent, type PhoneReview } from "../../lib/ipc";
 import { useAppStore } from "../../stores/appStore";

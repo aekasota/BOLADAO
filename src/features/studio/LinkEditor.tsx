@@ -1,6 +1,6 @@
 import React, {useEffect,useRef,useState} from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import {AlertCircle, ArrowDown, ArrowUp, Copy, Plus, Redo2, Scissors, Trash2, Undo2, X} from "lucide-react";
+import {AlertCircle, ArrowDown, ArrowUp, Copy, Plus, Redo2, Scissors, Trash2, Undo2, X} from "../../ui/icons";
 import type {ProbeResult} from "../../lib/ipc";
 import {Button,StableLabel,TimeField,Tooltip,TooltipKey} from "../../ui/Primitives";
 import {keyLabel} from "../../app/shortcuts";
@@ -39,7 +39,8 @@ export function LinkEditor({info,initial,precise,speed,format,close,apply}:Props
   const [cursor,position]=useState(seconds(current.from)), [zoom,magnify]=useState(1);
   const sourceTrack=useRef<HTMLDivElement>(null);
   const [loop,repeat]=useState(false);
-  const [key,setKey]=useState(""),[saved,setSaved]=useState<Mark[]>(),[message,notify]=useState("");
+  const [key,setKey]=useState(""),[saved,setSaved]=useState<Mark[]>(),[{message,ok},setNotice]=useState({message:"",ok:false});
+  const notify=(message:string,ok=false)=>setNotice({message,ok});
   const video=useRef<HTMLVideoElement>(null);
   const {clip,busy,error,sample,clear}=useRemoteClip(info.url);
   const start=seconds(current.from),end=seconds(current.to);
@@ -150,7 +151,7 @@ export function LinkEditor({info,initial,precise,speed,format,close,apply}:Props
         const draft=draftRows(rows);
         keepLinkDraft(localStorage,key,draft);setSaved(decodeDraft(draft,duration));
       }
-      notify(remove?w("Rascunho removido","Draft removed","Borrador eliminado"):w("Rascunho salvo","Draft saved","Borrador guardado"));
+      notify(remove?w("Rascunho removido","Draft removed","Borrador eliminado"):w("Rascunho salvo","Draft saved","Borrador guardado"),true);
     }catch{notify(w("Armazenamento indisponível","Storage unavailable","Almacenamiento no disponible"))}
   };
   // Written when the field is left or with Enter (TimeField), so typing never fills the undo history;
@@ -274,7 +275,7 @@ export function LinkEditor({info,initial,precise,speed,format,close,apply}:Props
                 <button type="button" onClick={()=>store(true)}>{w("Esquecer","Forget","Olvidar")}</button>
               </>}
             </div>
-            {!valid||message?<div className="st-notice" data-tone="warn" role="alert">
+            {!valid||message?<div className="st-notice" data-tone="warn" data-done={valid&&ok||undefined} role="alert">
               <AlertCircle size={14} aria-hidden="true"/>
               <span className="st-notice-text">{!valid?w("Confira o nome e os tempos do trecho ","Check the name and times of clip ","Revisa el nombre y los tiempos del corte ")+(invalid+1)+".":message}</span>
             </div>:<small role="status">{w("Aplicar atualiza a lista e a seleção. Escolha como exportar em seguida.","Apply updates the list and selection. Then choose how to export.","Aplicar actualiza la lista y la selección. Después elige cómo exportar.")}</small>}

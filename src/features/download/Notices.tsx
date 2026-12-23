@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle } from "../../ui/icons";
 import type { LibraryEntry } from "../../lib/ipc";
 import { useT } from "../../i18n";
 import { useReduceMotion } from "../../app/motion";

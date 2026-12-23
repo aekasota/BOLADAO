@@ -1,0 +1,769 @@
+/* The gradient of the tray starts from winXP (github.com/ShizukuIchi/winXP, MIT):
+   notice in README.md, "Licença e créditos". */
+/* The notification area: its chips, their popovers, the command window and the notifications. */
+[data-theme="nostalgia"] {
+  /* Drawings for what CSS paints (title bars, balloons) and for the phones that are not Lucide icons. */
+  --tray-i-phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='.55' y2='1'%3E%3Cstop stop-color='%239cc4ff'/%3E%3Cstop offset='.5' stop-color='%232f6fe0'/%3E%3Cstop offset='1' stop-color='%23123b9c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M19.5 5.7V3.2a1.5 1.5 0 0 1 3 0v2.8A4 4 0 0 1 24 9.7V26a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4V9.7a4 4 0 0 1 4-4z' fill='none' stroke='%23fff' stroke-linejoin='round' opacity='.55' stroke-width='3.6'/%3E%3Crect x='19.5' y='1.7' width='3' height='8' rx='1.5' fill='%238d9ab6' stroke='%232c3550' stroke-width='1.2'/%3E%3Crect x='8' y='5.7' width='16' height='24.3' rx='4' fill='url(%23b)' stroke='%230e2b72' stroke-width='1.4'/%3E%3Cpath d='M9.6 26V9.8q0-2.5 2.5-2.5h8.5' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' opacity='.75'/%3E%3Crect x='11.3' y='9.7' width='9.9' height='7.3' rx='1' fill='%23c5e88a' stroke='%230e2b72' stroke-width='1.3'/%3E%3Cpath d='M11.8 19.9h2.3v1.7h-2.3zM11.8 22.8h2.3v1.7h-2.3zM11.8 25.7h2.3v1.7h-2.3zM15.1 19.9h2.3v1.7h-2.3zM15.1 22.8h2.3v1.7h-2.3zM15.1 25.7h2.3v1.7h-2.3zM18.4 19.9h2.3v1.7h-2.3zM18.4 22.8h2.3v1.7h-2.3zM18.4 25.7h2.3v1.7h-2.3z' fill='%23eaf1ff'/%3E%3C/svg%3E");
+  --tray-i-phone-small: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='.55' y2='1'%3E%3Cstop stop-color='%239cc4ff'/%3E%3Cstop offset='.5' stop-color='%232f6fe0'/%3E%3Cstop offset='1' stop-color='%23123b9c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M18.8 5.6V3.1a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 1 1.5 1.5v3A4 4 0 0 1 25 9.6v16.2a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4V9.6a4 4 0 0 1 4-4z' fill='none' stroke='%23fff' stroke-linejoin='round' opacity='.55' stroke-width='4.6'/%3E%3Crect x='18.8' y='1.6' width='4' height='9' rx='1.5' fill='%2397a4bf' stroke='%232c3550' stroke-width='1.4'/%3E%3Crect x='7' y='5.6' width='18' height='24.2' rx='4' fill='url(%23b)' stroke='%230e2b72' stroke-width='1.8'/%3E%3Cpath d='M8.9 25.5V10q0-2.5 2.5-2.5h9.4' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' opacity='.75'/%3E%3Crect x='11.2' y='10.2' width='10.5' height='7.2' fill='%23cdf08f' stroke='%230e2b72' stroke-width='1.3'/%3E%3Cpath d='M11 20.2h2.8v2.6h-2.8zM11 24.5h2.8v2.6h-2.8zM15.1 20.2h2.8v2.6h-2.8zM15.1 24.5h2.8v2.6h-2.8zM19.2 20.2h2.8v2.6h-2.8zM19.2 24.5h2.8v2.6h-2.8z' fill='%23eaf1ff'/%3E%3C/svg%3E");
+  --tray-i-phones: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='.55' y2='1'%3E%3Cstop stop-color='%239cc4ff'/%3E%3Cstop offset='.5' stop-color='%232f6fe0'/%3E%3Cstop offset='1' stop-color='%23123b9c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='translate(-2.8 1.2) scale(.76)'%3E%3Cpath d='M18.8 5.6V3.1a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 1 1.5 1.5v3A4 4 0 0 1 25 9.6v16.2a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4V9.6a4 4 0 0 1 4-4z' fill='none' stroke='%23fff' stroke-linejoin='round' opacity='.55' stroke-width='4.6'/%3E%3Crect x='18.8' y='1.6' width='4' height='9' rx='1.5' fill='%2397a4bf' stroke='%232c3550' stroke-width='1.4'/%3E%3Crect x='7' y='5.6' width='18' height='24.2' rx='4' fill='url(%23b)' stroke='%230e2b72' stroke-width='1.8'/%3E%3Cpath d='M8.9 25.5V10q0-2.5 2.5-2.5h9.4' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' opacity='.75'/%3E%3Crect x='11.2' y='10.2' width='10.5' height='7.2' fill='%23cdf08f' stroke='%230e2b72' stroke-width='1.3'/%3E%3Cpath d='M11 20.2h2.8v2.6h-2.8zM11 24.5h2.8v2.6h-2.8zM15.1 20.2h2.8v2.6h-2.8zM15.1 24.5h2.8v2.6h-2.8zM19.2 20.2h2.8v2.6h-2.8zM19.2 24.5h2.8v2.6h-2.8z' fill='%23eaf1ff'/%3E%3C/g%3E%3Cg transform='translate(10.5 7) scale(.76)'%3E%3Cpath d='M18.8 5.6V3.1a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 1 1.5 1.5v3A4 4 0 0 1 25 9.6v16.2a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4V9.6a4 4 0 0 1 4-4z' fill='none' stroke='%23fff' stroke-linejoin='round' opacity='.55' stroke-width='4.6'/%3E%3Crect x='18.8' y='1.6' width='4' height='9' rx='1.5' fill='%2397a4bf' stroke='%232c3550' stroke-width='1.4'/%3E%3Crect x='7' y='5.6' width='18' height='24.2' rx='4' fill='url(%23b)' stroke='%230e2b72' stroke-width='1.8'/%3E%3Cpath d='M8.9 25.5V10q0-2.5 2.5-2.5h9.4' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' opacity='.75'/%3E%3Crect x='11.2' y='10.2' width='10.5' height='7.2' fill='%23cdf08f' stroke='%230e2b72' stroke-width='1.3'/%3E%3Cpath d='M11 20.2h2.8v2.6h-2.8zM11 24.5h2.8v2.6h-2.8zM15.1 20.2h2.8v2.6h-2.8zM15.1 24.5h2.8v2.6h-2.8zM19.2 20.2h2.8v2.6h-2.8zM19.2 24.5h2.8v2.6h-2.8z' fill='%23eaf1ff'/%3E%3C/g%3E%3C/svg%3E");
+  --tray-i-phone-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='.55' y2='1'%3E%3Cstop stop-color='%23e8ebef'/%3E%3Cstop offset='.5' stop-color='%23a4acb8'/%3E%3Cstop offset='1' stop-color='%23666d79'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='translate(-4 0)'%3E%3Cpath d='M18.8 5.6V3.1a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 1 1.5 1.5v3A4 4 0 0 1 25 9.6v16.2a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4V9.6a4 4 0 0 1 4-4z' fill='none' stroke='%23fff' stroke-linejoin='round' opacity='.55' stroke-width='4.6'/%3E%3Crect x='18.8' y='1.6' width='4' height='9' rx='1.5' fill='%2397a4bf' stroke='%234a505c' stroke-width='1.4'/%3E%3Crect x='7' y='5.6' width='18' height='24.2' rx='4' fill='url(%23b)' stroke='%233f4550' stroke-width='1.8'/%3E%3Cpath d='M8.9 25.5V10q0-2.5 2.5-2.5h9.4' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' opacity='.75'/%3E%3Crect x='11.2' y='10.2' width='10.5' height='7.2' fill='%23e2e6e3' stroke='%233f4550' stroke-width='1.3'/%3E%3Cpath d='M11 20.2h2.8v2.6h-2.8zM11 24.5h2.8v2.6h-2.8zM15.1 20.2h2.8v2.6h-2.8zM15.1 24.5h2.8v2.6h-2.8zM19.2 20.2h2.8v2.6h-2.8zM19.2 24.5h2.8v2.6h-2.8z' fill='%23eaf1ff'/%3E%3C/g%3E%3Cpath d='M19.5 19.5l8.5 8.5M28 19.5l-8.5 8.5' stroke='%238c1206' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M19.5 19.5l8.5 8.5M28 19.5l-8.5 8.5' stroke='%23ff4f33' stroke-width='3.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  --tray-i-phone-locked: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='.55' y2='1'%3E%3Cstop stop-color='%239cc4ff'/%3E%3Cstop offset='.5' stop-color='%232f6fe0'/%3E%3Cstop offset='1' stop-color='%23123b9c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='translate(-2.5 0)'%3E%3Cpath d='M18.8 5.6V3.1a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 1 1.5 1.5v3A4 4 0 0 1 25 9.6v16.2a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4V9.6a4 4 0 0 1 4-4z' fill='none' stroke='%23fff' stroke-linejoin='round' opacity='.55' stroke-width='4.6'/%3E%3Crect x='18.8' y='1.6' width='4' height='9' rx='1.5' fill='%2397a4bf' stroke='%232c3550' stroke-width='1.4'/%3E%3Crect x='7' y='5.6' width='18' height='24.2' rx='4' fill='url(%23b)' stroke='%230e2b72' stroke-width='1.8'/%3E%3Cpath d='M8.9 25.5V10q0-2.5 2.5-2.5h9.4' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' opacity='.75'/%3E%3Crect x='11.2' y='10.2' width='10.5' height='7.2' fill='%23cdf08f' stroke='%230e2b72' stroke-width='1.3'/%3E%3Cpath d='M11 20.2h2.8v2.6h-2.8zM11 24.5h2.8v2.6h-2.8zM15.1 20.2h2.8v2.6h-2.8zM15.1 24.5h2.8v2.6h-2.8zM19.2 20.2h2.8v2.6h-2.8zM19.2 24.5h2.8v2.6h-2.8z' fill='%23eaf1ff'/%3E%3C/g%3E%3Cpath d='M19.5 19.5l8.5 8.5M28 19.5l-8.5 8.5' stroke='%238c1206' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M19.5 19.5l8.5 8.5M28 19.5l-8.5 8.5' stroke='%23ff4f33' stroke-width='3.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  --tray-i-phone-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='.55' y2='1'%3E%3Cstop stop-color='%239cc4ff'/%3E%3Cstop offset='.5' stop-color='%232f6fe0'/%3E%3Cstop offset='1' stop-color='%23123b9c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='translate(-3.5 0)'%3E%3Cpath d='M19.5 5.7V3.2a1.5 1.5 0 0 1 3 0v2.8A4 4 0 0 1 24 9.7V26a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4V9.7a4 4 0 0 1 4-4z' fill='none' stroke='%23fff' stroke-linejoin='round' opacity='.55' stroke-width='3.6'/%3E%3Crect x='19.5' y='1.7' width='3' height='8' rx='1.5' fill='%238d9ab6' stroke='%232c3550' stroke-width='1.2'/%3E%3Crect x='8' y='5.7' width='16' height='24.3' rx='4' fill='url(%23b)' stroke='%230e2b72' stroke-width='1.4'/%3E%3Cpath d='M9.6 26V9.8q0-2.5 2.5-2.5h8.5' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' opacity='.75'/%3E%3Crect x='11.3' y='9.7' width='9.9' height='7.3' rx='1' fill='%23c5e88a' stroke='%230e2b72' stroke-width='1.3'/%3E%3Cpath d='M11.8 19.9h2.3v1.7h-2.3zM11.8 22.8h2.3v1.7h-2.3zM11.8 25.7h2.3v1.7h-2.3zM15.1 19.9h2.3v1.7h-2.3zM15.1 22.8h2.3v1.7h-2.3zM15.1 25.7h2.3v1.7h-2.3zM18.4 19.9h2.3v1.7h-2.3zM18.4 22.8h2.3v1.7h-2.3zM18.4 25.7h2.3v1.7h-2.3z' fill='%23eaf1ff'/%3E%3C/g%3E%3Cpath d='M24.5 17.5v11M19 23h11' stroke='%230f5a08' stroke-width='6.6' stroke-linecap='round'/%3E%3Cpath d='M24.5 17.5v11M19 23h11' stroke='%235fd83c' stroke-width='3.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  --tray-i-shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='.55' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbc4'/%3E%3Cstop offset='.5' stop-color='%23ffdc3c'/%3E%3Cstop offset='1' stop-color='%23e89b00'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 2c4 2.6 8 3.7 12 3.8V15c0 7.8-5 12.3-12 15.2C9 27.3 4 22.8 4 15V5.8C8 5.7 12 4.6 16 2z' fill='url(%23s)' stroke='%237a4e00' stroke-width='1.6'/%3E%3Cpath d='M16 4.6c3.5 2 6.5 2.9 10 3.1' fill='none' stroke='%23fff' stroke-opacity='.7'/%3E%3Crect x='14' y='8' width='4' height='11.5' rx='1.8'/%3E%3Ccircle cx='16' cy='23.4' r='2.3'/%3E%3C/svg%3E");
+  --tray-i-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='i' x1='0' y1='0' x2='.55' y2='1'%3E%3Cstop offset='0' stop-color='%23a9ccff'/%3E%3Cstop offset='.5' stop-color='%232f74ea'/%3E%3Cstop offset='1' stop-color='%230b3aa8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='13.5' fill='url(%23i)' stroke='%230a2c80' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='11.8' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='1.2'/%3E%3Ccircle cx='16.2' cy='9.3' r='2.4' fill='%23fff'/%3E%3Cpath d='M12.5 13.6h5.6v9.2h2.4v2.4h-8.6v-2.4h2.6V16h-2z' fill='%23fff'/%3E%3C/svg%3E");
+  --tray-i-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='w' x1='0' y1='0' x2='.55' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbc0'/%3E%3Cstop offset='.5' stop-color='%23ffdf3a'/%3E%3Cstop offset='1' stop-color='%23f0a500'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 3.2L30 28.3H2z' fill='url(%23w)' stroke='%237a4e00' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M14 11h4l-.8 9.5h-2.4z'/%3E%3Ccircle cx='16' cy='24' r='1.9'/%3E%3C/svg%3E");
+  --tray-i-prompt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='nos-blue' x1='0' y1='0' x2='.55' y2='1'%3E%3Cstop offset='0' stop-color='%239cc4ff'/%3E%3Cstop offset='0.5' stop-color='%232f6fe0'/%3E%3Cstop offset='1' stop-color='%23123b9c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1.5' y='3' width='29' height='26' rx='2' fill='%23e9eef8' stroke='%231b2f6b'/%3E%3Crect x='2.5' y='4' width='27' height='5.5' fill='url(%23nos-blue)'/%3E%3Crect x='24.5' y='5' width='3.5' height='3.5' fill='%23ef4a30' stroke='%23fff' stroke-width='.7'/%3E%3Crect x='3.5' y='10' width='25' height='17.5' fill='%23000'/%3E%3Cpath d='M12.5 14.5a3.7 3.7 0 1 0 0 5.5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M15 15.2v1.9M15 19v1.9M18 13.5l4 8.5M20.5 25h5.5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E");
+  --tray-i-beak: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath d='M1 0L17.5 17.5V0' fill='%23ffffe1' stroke='%23000'/%3E%3C/svg%3E");
+
+  /* Little lights: presence (green, grey, amber) and something new (orange). */
+  --tray-led-on: radial-gradient(circle at 34% 28%, #fbfff8 0 9%, #a6f58a 28%, #37c522 60%, #128009);
+  --tray-led-off: radial-gradient(circle at 34% 28%, #fff 0 9%, #dfe2e6 28%, #a2a8b0 62%, #757c86);
+  --tray-led-away: radial-gradient(circle at 34% 28%, #fffef2 0 9%, #ffe98a 28%, #f5b50f 60%, #b57400);
+  --tray-led-new: radial-gradient(circle at 34% 28%, #fffaf2 0 9%, #ffc27a 28%, #ff7a14 60%, #c24a00);
+
+  /* Tray */
+  .status-right {
+    height: 30px;
+    padding: 0 10px 0 12px;
+    border-left: 1px solid #1042af;
+    background: linear-gradient(180deg, #0c59b9 1%, #139ee9 6%, #18b5f2 10%, #139beb 14%, #1290e8 19%, #0d8dea 63%, #0d9ff1 81%, #0f9eed 88%, #119be9 91%, #1392e2 94%, #137ed7 97%, #095bc9);
+    box-shadow: inset 1px 0 1px #18bbff;
+  }
+  .status-chip,
+  .status-chip[data-accent="true"] {
+    border: 0;
+    border-radius: 2px;
+    color: #fff;
+    background: transparent;
+    transition: none;
+  }
+  .status-chip-icon > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .status-chip:hover > svg,
+  .status-chip[data-state="open"] > svg {
+    filter: brightness(1.14);
+  }
+  .status-chip-icon[data-state="open"] {
+    background: rgba(0, 42, 122, 0.26);
+    box-shadow: inset 1px 1px 1px rgba(0, 24, 84, 0.5), inset -1px -1px 0 rgba(255, 255, 255, 0.22);
+  }
+  .status-bar :is(.status-chip, .update-chip, .status-author):focus-visible {
+    border-radius: 0;
+    outline: 1px dotted #fff;
+    outline-offset: -1px;
+  }
+  /* Two phones: the drawing replaces the line one. */
+  .status-chips > .status-chip > svg:not([class]) {
+    width: 20px;
+    height: 20px;
+    background: var(--tray-i-phones) center / contain no-repeat;
+  }
+  /* Invite locked by wrong codes: the code swaps the phone for a warning (17 px in this theme); it
+     stays a phone here, with the red X of something that is not working. */
+  .status-chips > .status-chip:first-child > svg:is([width="17"], .lucide-circle-alert) {
+    background: var(--tray-i-phone-locked) center / contain no-repeat;
+  }
+  :is(.status-chips, .notice-main) svg:not([class]) > *,
+  .status-chips > .status-chip:first-child > svg:is([width="17"], .lucide-circle-alert) > * {
+    display: none;
+  }
+  /* One light at a time, on the corner of the phone: something new goes before "connected". */
+  .status-chips > .status-chip:first-child[data-accent]:not(:has(.status-chip-mark))::after,
+  .status-chip-mark {
+    content: "";
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    outline: 0;
+    background: var(--tray-led-new);
+    box-shadow: 0 0 0 1px #8c3500;
+  }
+  .status-chip:has(> svg:is([width="17"], .lucide-circle-alert)) > .status-chip-mark {
+    display: none;
+  }
+  .status-chips > .status-chip:first-child[data-accent]:not(:has(.status-chip-mark))::after {
+    top: auto;
+    right: 6px;
+    bottom: 2px;
+    width: 6px;
+    height: 6px;
+    background: var(--tray-led-on);
+    box-shadow: 0 0 0 1px #0a5a05;
+  }
+  .status-chips > .status-chip:first-child[data-accent]:not(:has(.status-chip-mark)):has(> svg:not([class]))::after {
+    right: 4px;
+    bottom: 1px;
+  }
+
+  /* The language is a small flag; its two letters stay for anyone who reads the page without seeing it.
+     English and Spanish are written for any country, so their flags are only the usual sign of each. */
+  :is(.status-chip:not(.status-chip-icon), .lang-pop .lang-pop-code) {
+    --nos-flag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 15'%3E%3Cpath d='M0 0h22v15H0z' fill='%23079a3c'/%3E%3Cpath d='M11 2l8.6 5.5L11 13 2.4 7.5z' fill='%23ffd91c'/%3E%3Ccircle cx='11' cy='7.5' r='3.4' fill='%231f3f9d'/%3E%3Cpath d='M7.8 6.5c2.3-.5 4.7.2 6.3 2.3' fill='none' stroke='%23fff' stroke-width='.9'/%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23fff' stop-opacity='.5'/%3E%3Cstop offset='.48' stop-color='%23fff' stop-opacity='.14'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='1' stop-opacity='.16'/%3E%3C/linearGradient%3E%3Cpath d='M1 1h20v13H1z' fill='url(%23g)'/%3E%3Cpath d='M1.5 13.5v-12h19' fill='none' stroke='%23fff' stroke-opacity='.4'/%3E%3Cpath d='M.5.5h21v14H.5z' fill='none' stroke='%2304491d'/%3E%3C/svg%3E");
+    box-sizing: border-box;
+    width: 22px;
+    height: 15px;
+    padding: 0;
+    border: 0;
+    border-radius: 1px;
+    background: var(--nos-flag) center / 22px 15px no-repeat;
+    font-size: 0;
+  }
+  :is(.status-chip:not(.status-chip-icon):lang(en), .lang-pop .lang-pop-code:has(+ :lang(en))) {
+    --nos-flag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 15'%3E%3Cpath d='M0 0h22v15H0z' fill='%23fff'/%3E%3Cpath d='M1 1.5h20M1 3.5h20M1 5.5h20M1 7.5h20M1 9.5h20M1 11.5h20M1 13.5h20' stroke='%23d0202e'/%3E%3Cpath d='M1 1h9v7H1z' fill='%2326428f'/%3E%3Cpath d='M2 2.5h7M3 4.5h6M2 6.5h7' stroke='%23fff' stroke-dasharray='1'/%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23fff' stop-opacity='.5'/%3E%3Cstop offset='.48' stop-color='%23fff' stop-opacity='.14'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='1' stop-opacity='.16'/%3E%3C/linearGradient%3E%3Cpath d='M1 1h20v13H1z' fill='url(%23g)'/%3E%3Cpath d='M1.5 13.5v-12h19' fill='none' stroke='%23fff' stroke-opacity='.4'/%3E%3Cpath d='M.5.5h21v14H.5z' fill='none' stroke='%233b3f63'/%3E%3C/svg%3E");
+  }
+  :is(.status-chip:not(.status-chip-icon):lang(es), .lang-pop .lang-pop-code:has(+ :lang(es))) {
+    --nos-flag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 15'%3E%3Cpath d='M0 0h22v15H0z' fill='%23c9121f'/%3E%3Cpath d='M1 4h20v7H1z' fill='%23ffcb14'/%3E%3Cpath d='M5 5h4v3.5q0 1.5-2 1.5t-2-1.5z' fill='%23b3202a'/%3E%3Cpath d='M7 5.5h1.5V7H7zM5.5 7H7v1.5H5.5z' fill='%23f3d9a0'/%3E%3Cpath d='M4.5 5.5v4M9.5 5.5v4' stroke='%238d6a3a' stroke-width='.8'/%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23fff' stop-opacity='.5'/%3E%3Cstop offset='.48' stop-color='%23fff' stop-opacity='.14'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='1' stop-opacity='.16'/%3E%3C/linearGradient%3E%3Cpath d='M1 1h20v13H1z' fill='url(%23g)'/%3E%3Cpath d='M1.5 13.5v-12h19' fill='none' stroke='%23fff' stroke-opacity='.4'/%3E%3Cpath d='M.5.5h21v14H.5z' fill='none' stroke='%236b0a10'/%3E%3C/svg%3E");
+  }
+  .status-chip:not(.status-chip-icon) {
+    width: 28px;
+    height: 24px;
+    margin: 0 2px;
+    border-radius: 2px;
+  }
+  .status-chip:not(.status-chip-icon) > svg {
+    display: none;
+  }
+  .status-chip:not(.status-chip-icon):hover {
+    filter: brightness(1.12);
+  }
+  .status-chip:not(.status-chip-icon)[data-state="open"] {
+    background-color: rgba(0, 42, 122, 0.26);
+    box-shadow: inset 1px 1px 1px rgba(0, 24, 84, 0.5), inset -1px -1px 0 rgba(255, 255, 255, 0.22);
+  }
+
+  .update-chip {
+    gap: 5px;
+    padding: 0 6px 0 4px;
+    border: 0;
+    border-radius: 2px;
+    color: #fff;
+    background: transparent;
+    font-size: 11px;
+    text-shadow: 1px 1px 1px rgba(0, 40, 110, 0.7);
+  }
+  .update-chip:hover {
+    text-decoration: underline;
+  }
+  .update-chip-dot {
+    width: 17px;
+    height: 17px;
+    border-radius: 0;
+    background: var(--tray-i-shield) center / contain no-repeat;
+  }
+  .update-chip-dot::after {
+    display: none;
+  }
+  .status-author {
+    margin: 0 -4px;
+    padding: 1px 4px;
+    color: #fff;
+    letter-spacing: 0;
+    text-shadow: 1px 1px 1px rgba(0, 40, 110, 0.55);
+  }
+  .status-author > span:first-child {
+    color: #00226b;
+    text-shadow: none;
+  }
+  .status-author:hover {
+    color: #fff;
+    text-decoration: underline;
+  }
+
+  /* Balloons: notifications, updates and "when finished". */
+  .op-panel:is(.notice-pop, .update-pop, .power-notice) {
+    overflow: visible;
+    border: 1px solid #000;
+    border-radius: 7px;
+    color: #000;
+    background: #ffffe1;
+    box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.4);
+    font-size: 11px;
+  }
+  .op-panel:is(.notice-pop, .update-pop) {
+    position: relative;
+    margin-bottom: 9px;
+  }
+  .op-panel:is(.notice-pop, .update-pop, .power-notice)::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: calc(var(--radix-popover-trigger-width, 30px) / 2 - 1px);
+    width: 19px;
+    height: 19px;
+    margin-top: -1px;
+    background: var(--tray-i-beak);
+    pointer-events: none;
+  }
+
+  .op-panel.update-pop {
+    gap: 5px;
+    padding: 9px 12px 11px;
+  }
+  .update-pop-title {
+    padding-left: 22px;
+    font-size: 11px;
+    line-height: 16px;
+    background: var(--tray-i-shield) 0 0 / 16px no-repeat;
+  }
+  .update-pop-text {
+    color: #000;
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .update-pop-text[role="alert"] {
+    padding-left: 22px;
+    color: #000 !important;
+    background: var(--tray-i-warn) 0 0 / 16px no-repeat;
+  }
+
+  .op-panel.notice-pop {
+    width: min(340px, calc(100vw - 20px));
+  }
+  .notice-pop .phone-row {
+    min-height: 30px;
+    padding: 4px 6px 2px 10px;
+  }
+  .notice-pop strong {
+    gap: 6px;
+    padding-left: 22px;
+    font-size: 11px;
+    line-height: 16px;
+    background: var(--tray-i-info) 0 50% / 16px no-repeat;
+  }
+  .notice-pop strong span {
+    min-width: 16px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 3px;
+  }
+  .notice-pop button {
+    border-radius: 3px;
+    color: #000;
+    transition: none;
+  }
+  .notice-actions button,
+  .notice-item .notice-actions button {
+    width: 22px;
+    height: 22px;
+    border: 1px solid transparent;
+  }
+  .notice-actions button:not(:disabled):hover,
+  .notice-item .notice-actions button:not(:disabled):hover {
+    border-color: #b9b48a;
+    color: #000;
+    background: #fff;
+  }
+  .notice-actions button:disabled {
+    filter: grayscale(1);
+  }
+  .notice-pop button:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -2px;
+  }
+  .notice-item .notice-actions svg {
+    width: 11px;
+    height: 11px;
+  }
+  .notice-actions button:not(:hover) > .nos-glyph {
+    color: #6b6650;
+  }
+  .notice-list {
+    margin: 0 4px 5px;
+    padding: 0;
+    border-top: 1px solid #d3cfa4;
+  }
+  .notice-item {
+    min-height: 40px;
+    padding: 0 3px 0 6px;
+    border-bottom: 1px solid #efecca;
+    border-radius: 0;
+    transition: none;
+  }
+  .notice-item:hover,
+  .notice-item:focus-within {
+    background: #f8f3bf;
+  }
+  /* Room at the sides for the dotted frame, which would cross the icon and the last letter. */
+  .notice-pop .notice-main {
+    gap: 8px;
+    min-height: 40px;
+    margin: 0 -4px;
+    padding: 0 4px;
+    border-radius: 0;
+  }
+  .notice-main svg {
+    width: 20px;
+    height: 20px;
+  }
+  .notice-main svg:not([class]) {
+    background: var(--tray-i-phone-off) center / contain no-repeat;
+  }
+  .notice-main span {
+    gap: 1px;
+  }
+  /* Unread in bold, read in plain type, like the mail programs of the time. */
+  .notice-main b {
+    font-size: 11px;
+    font-weight: 400;
+  }
+  .notice-item[data-unread="true"] b {
+    color: #000;
+    font-weight: 700;
+  }
+  .notice-main small {
+    color: #55534a;
+    font-size: 11px;
+  }
+  .notice-confirm,
+  .notice-empty {
+    margin: 0 4px;
+    padding: 8px 6px;
+    border-top: 1px solid #d3cfa4;
+    color: #000;
+    font-size: 11px;
+  }
+  .notice-empty {
+    margin-bottom: 4px;
+  }
+  .notice-confirm {
+    gap: 6px;
+  }
+  .notice-confirm button,
+  .notice-confirm button:first-of-type {
+    height: 22px;
+    min-width: 62px;
+    padding: 0 10px;
+    border: 1px solid #003c74;
+    color: #000;
+    background: var(--nos-button);
+  }
+  .notice-confirm button:hover {
+    text-decoration: none;
+    box-shadow: var(--nos-hover);
+  }
+  .notice-confirm button:active {
+    background: var(--nos-button-down);
+    box-shadow: none;
+  }
+
+  .op-panel.power-notice {
+    bottom: 52px;
+    padding: 9px 12px 10px 34px;
+  }
+  .op-panel.power-notice::before {
+    content: "";
+    position: absolute;
+    top: calc(50% - 8.5px);
+    left: 11px;
+    width: 16px;
+    height: 16px;
+    background: var(--tray-i-info) center / contain no-repeat;
+  }
+  .op-panel.power-notice::after {
+    right: 50%;
+  }
+  /* Degraded start: the yellow bar under the toolbar. */
+  .startup-notice {
+    padding: 6px 6px 6px 10px;
+    border: 1px solid #aca899;
+    border-radius: 0;
+    color: #000;
+    background: #ffffe1;
+    box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.3);
+    font-size: 11px;
+  }
+  .startup-notice > svg {
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    background: var(--tray-i-warn) center / contain no-repeat;
+  }
+  .startup-notice > svg > * {
+    display: none;
+  }
+  .startup-notice-text small {
+    color: #44423a;
+  }
+  .startup-notice-close {
+    width: 22px;
+    height: 22px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: #000;
+  }
+  .startup-notice-close:hover {
+    border-color: #b9b48a;
+    background: #fff;
+  }
+
+  /* Menus: language, network address, conversation and phone pickers. */
+  .op-panel:is(.lang-pop, .phone-menu, .phone-address-menu, .phone-pick-menu) {
+    gap: 0;
+    padding: 2px;
+    border: 1px solid #aca899;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: 4px 4px 4px rgba(0, 0, 0, 0.32);
+  }
+  .op-panel.lang-pop {
+    width: 236px;
+  }
+  .lang-pop-title {
+    margin: 0 0 2px;
+    padding: 3px 7px 5px;
+    border-bottom: 1px solid #aca899;
+    font-size: 11px;
+  }
+  .lang-pop-row {
+    height: 24px;
+    gap: 8px;
+    border-radius: 0;
+    color: #000;
+    font-size: 11px;
+  }
+  .lang-pop-row svg,
+  .phone-menu .lang-pop-row svg {
+    width: 17px;
+    height: 17px;
+  }
+  .lang-tag {
+    height: 15px;
+    padding: 0 4px;
+    border-color: #aca899;
+    border-radius: 0;
+    color: #44423a;
+    background: #f5f4ea;
+    letter-spacing: 0;
+  }
+  .lang-pop-row:is(:hover, :focus-visible) {
+    outline: 0;
+    background: var(--nos-select);
+  }
+  .lang-pop-row:is(:hover, :focus-visible),
+  .lang-pop-row:is(:hover, :focus-visible) :is(span, svg:not(.nos-icon)) {
+    color: #fff;
+  }
+  .lang-pop-row:is(:hover, :focus-visible) .lang-tag {
+    border-color: #9db9eb;
+    background: transparent;
+  }
+  .lang-pop-foot {
+    margin-top: 2px;
+    padding: 6px 7px 5px;
+    border-top: 1px solid #aca899;
+  }
+
+  /* The list of a drop-down field, not of a button: black edge, no shadow and the current line in
+     blue, instead of a menu with a tick. */
+  &:has(:is(.phone-address, .phone-pick-trigger:not([aria-pressed]))[data-state="open"]) .op-panel:is(.phone-address-menu, .phone-pick-menu) {
+    gap: 0;
+    padding: 0;
+    border-color: #000;
+    box-shadow: none;
+    animation: none;
+  }
+  &:has(:is(.phone-address, .phone-pick-trigger:not([aria-pressed]))[data-state="open"]) :is(.phone-address-menu, .phone-pick-menu) .lang-pop-check {
+    display: none;
+  }
+  &:has(:is(.phone-address, .phone-pick-trigger:not([aria-pressed]))[data-state="open"]) :is(.phone-address-menu, .phone-pick-menu):not(:hover, :has(:focus-visible)) .lang-pop-row[data-selected="true"] {
+    color: #fff;
+    background: var(--nos-select);
+  }
+
+  /* Bandwidth and disk: the raised panel of the volume control. */
+  .op-panel.res-pop {
+    gap: 8px;
+    padding: 9px 12px 11px;
+    border: 1px solid;
+    border-color: #f1efe2 #716f64 #716f64 #f1efe2;
+    border-radius: 0;
+    background: var(--nos-face);
+    box-shadow: inset 1px 1px #fff, inset -1px -1px #aca899, 3px 4px 6px rgba(0, 0, 0, 0.4);
+  }
+  .res-pop-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #0046d5;
+    font-size: 11px;
+    font-weight: 400;
+  }
+  .res-pop-title::after {
+    content: "";
+    flex: 1;
+    height: 2px;
+    border-top: 1px solid #d0d0bf;
+    border-bottom: 1px solid #fff;
+  }
+  .res-pop-game {
+    padding: 4px 7px;
+    border: 1px solid #aca899;
+    color: #000;
+    background: #ffffe1;
+    font-size: 11px;
+  }
+  .res-pop-profiles {
+    gap: 2px 8px;
+  }
+  .op-panel.res-pop .ui-chip.ui-chip {
+    position: relative;
+    height: 21px !important;
+    padding: 0 4px 0 21px !important;
+    border: 0 !important;
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    justify-content: flex-start !important;
+  }
+  .res-pop .ui-chip::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border: 1px solid #1d5281;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #dcdcd7, #fff);
+  }
+  .res-pop .ui-chip:hover::before {
+    box-shadow: inset 1px 1px #fff0cf, inset 0 0 0 2px #fbc761;
+  }
+  .res-pop .ui-chip[data-active="true"]::after {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #8ff07f, #21a121 70%);
+  }
+  .res-pop .ui-chip:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -2px;
+  }
+  .res-pop-limit {
+    gap: 4px;
+  }
+  .res-pop-limit > span {
+    color: #000;
+  }
+  .res-pop-disk {
+    margin-top: 2px;
+    padding-top: 9px;
+    border-top-color: #d0d0bf;
+    color: #000;
+    background: linear-gradient(#fff, #fff) 0 0 / 100% 1px no-repeat;
+    font-size: 11px;
+  }
+
+  /* Commands (Ctrl+K) and its screens: a window with a list view. */
+  .op-panel.st-modal.tools {
+    font-size: 11px;
+  }
+  .st-modal.tools > header h2:not(:has(button))::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    background: var(--tray-i-prompt) center / contain no-repeat;
+  }
+  .st-modal.tools > input.tool-search[role="combobox"] {
+    height: 24px;
+    margin: 10px 10px 8px;
+    padding: 0 5px;
+    border: 1px solid var(--nos-field);
+    border-radius: 0;
+    outline: 0;
+    background: #fff;
+    font-size: 11px;
+  }
+  .tools-list[role="listbox"] {
+    gap: 0;
+    margin: 0 10px 10px;
+    padding: 1px;
+    border: 1px solid var(--nos-field);
+    background: #fff;
+  }
+  .tools .tool-option {
+    gap: 8px;
+    min-height: 26px;
+    padding: 0 8px 0 6px;
+    border-radius: 0;
+    font-size: 11px;
+    transition: none;
+  }
+  .tools .tool-option svg {
+    width: 18px;
+    height: 18px;
+    color: #1f3f7a;
+  }
+  /* Name and shortcut take the 24 px of the row in whole pixels, so both sit on the same line. */
+  .tools .tool-option :is(span:not(.lang-tag), kbd) {
+    padding: 4px 0 5px;
+    line-height: 15px;
+  }
+  .tools .tool-option kbd {
+    border: 0;
+    color: inherit !important;
+    background: none !important;
+    box-shadow: none;
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .tools .tool-option:hover {
+    background: #e8f0fc;
+  }
+  .st-modal.tools .tool-option:focus-visible {
+    outline: 0;
+  }
+  /* The dotted frame is the focus rectangle of the time: the selection colour inverted. */
+  .tools #tool-active,
+  .tools .phone-tool:focus-visible {
+    border: 1px dotted #ce953a;
+    color: #fff;
+    background: var(--nos-select);
+  }
+  .tools :is(#tool-active, .phone-tool:focus-visible) :is(span, small, kbd, svg:not(.nos-icon)) {
+    color: #fff;
+  }
+  .tool-dot {
+    width: 7px;
+    height: 7px;
+    background: var(--tray-led-new);
+    box-shadow: 0 0 0 1px #8c3500;
+    vertical-align: 0;
+  }
+  .tools-list[role="listbox"] > p {
+    margin: 0;
+    padding: 6px;
+  }
+  .tools > header + .tools-list[role="listbox"] {
+    margin-top: 10px;
+  }
+  .tools label > button[role="switch"] {
+    min-height: 0;
+  }
+  .tools-list:not([role]) {
+    padding: 8px 12px 12px;
+  }
+  .st-modal.tools p,
+  .tools-row p {
+    color: #000;
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .tools-row + .tools-row {
+    border-top-color: #d0d0bf;
+    background: linear-gradient(#fff, #fff) 0 0 / 100% 1px no-repeat;
+  }
+  .tools :is(.tools-row > b, .news-item b) {
+    font-size: 11px;
+  }
+  /* Fields: 24 px, all of them, so that the ones side by side line up. */
+  .st-modal.tools :is(input:not([type="range"], [role]), .st-input) {
+    height: 24px;
+    padding: 0 5px;
+    border-color: var(--nos-field);
+    border-radius: 0;
+    color: #000;
+    background: #fff;
+  }
+  .st-modal.tools :is(input:not([type="range"], [role]), .st-input):focus-visible {
+    border-color: #003c74;
+    outline: none;
+  }
+  .st-modal.tools :is(input:not([type="range"], [role]), .st-input):disabled {
+    border-color: var(--nos-off-line);
+    color: var(--nos-off-text);
+    background: var(--nos-off-face);
+  }
+  .st-modal.tools :is(.ui-number, .bd-calendar-toggle) {
+    height: 24px !important;
+    min-height: 0;
+    font-size: 11px;
+  }
+  .st-modal.tools .ui-number :is(input, .ui-number-unit) {
+    font-size: 11px;
+  }
+  .st-modal.tools .bd-calendar-toggle > svg {
+    width: 16px;
+    height: 16px;
+  }
+  :is(.lang-pop, .st-modal.tools, .phone-panel) :is(.ui-check, label:has(> button[role="switch"])) {
+    font-size: 11px !important;
+  }
+
+  /* Buttons without a class of their own, and the presets of a followed source, which stay down. */
+  .st-modal.tools :is(button:not([class], [role], [aria-pressed]), .st-folder, .st-action, .tools-row .st-line > button[aria-pressed]) {
+    min-height: 24px;
+    padding: 3px 10px;
+    border: 1px solid #003c74;
+    border-radius: 3px;
+    color: #000;
+    background: var(--nos-button);
+  }
+  .st-modal.tools .tools-list .ui-btn {
+    height: 24px !important;
+    min-height: 0 !important;
+  }
+  .st-modal.tools :is(button:not([class]), .st-folder, .st-action) > svg {
+    width: 16px;
+    height: 16px;
+  }
+  .st-modal.tools :is(button:not([class], [role], [aria-pressed]), .st-folder, .st-action, .tools-row .st-line > button[aria-pressed]):hover:enabled {
+    box-shadow: var(--nos-hover);
+  }
+  .st-modal.tools :is(button:not([class], [role], [aria-pressed]), .st-folder, .st-action, .tools-row .st-line > button[aria-pressed]):focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+    box-shadow: var(--nos-default);
+  }
+  .st-modal.tools :is(button:not([class], [role], [aria-pressed]), .st-folder, .st-action, .tools-row .st-line > button[aria-pressed]):active:enabled {
+    background: var(--nos-button-down);
+    box-shadow: none;
+  }
+  .st-modal.tools .tools-row .st-line > button[aria-pressed="true"]:enabled {
+    color: #fff;
+    background: var(--nos-chosen);
+  }
+  .st-modal.tools .tools-row .st-line > button[aria-pressed="true"]:focus-visible {
+    outline-color: #fff;
+    box-shadow: none;
+  }
+  .st-modal.tools :is(button:not([class], [role], [aria-pressed]), .st-folder, .st-action, .tools-row .st-line > button[aria-pressed]):disabled {
+    border-color: var(--nos-off-line);
+    color: var(--nos-off-text);
+    background: var(--nos-off-face);
+    opacity: 1;
+  }
+  .st-modal.tools :is(button:not([class]), .st-folder, .st-action):disabled > svg {
+    filter: grayscale(1);
+    opacity: 0.45;
+  }
+  /* Balloons and menus fade in; windows just open. */
+  .op-panel:is(.notice-pop, .update-pop, .power-notice, .lang-pop, .phone-menu, .phone-address-menu, .phone-pick-menu, .res-pop) {
+    animation: nos-tray-in 140ms linear;
+  }
+  .op-panel:is(.notice-pop, .update-pop, .power-notice) {
+    animation-duration: 260ms;
+  }
+  &[data-reduce-motion="true"] .op-panel {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .op-panel.op-panel.op-panel {
+      animation: none;
+    }
+  }
+}
+@keyframes nos-tray-in {
+  from {
+    opacity: 0;
+  }
+}

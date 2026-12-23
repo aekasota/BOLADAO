@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, Minimize2 } from "../../ui/icons";
 import { Tooltip } from "../../ui/Tooltip";
 import { usePhone } from "./context";
 

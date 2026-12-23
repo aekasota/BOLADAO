@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { Globe, FolderOpen } from "lucide-react";
+import { Globe, FolderOpen } from "./icons";
 import { getBrandSvgPath } from "../lib/format";
 import { JobState, ThemeId } from "../lib/ipc";
 import { useSettingsStore } from "../stores/settingsStore";
@@ -375,12 +375,14 @@ export const StripeProgress: React.FC<{
       <div
         aria-hidden="true"
         style={{
+          // Read by the Nostalgia theme, which shows whole blocks only.
+          "--p": `${clampedPct.toFixed(1)}%`,
           position: "absolute",
           inset: 0,
           background: "var(--surface-2)",
           transform: `translateX(${clampedPct.toFixed(1)}%)`,
           transition: "transform 160ms linear",
-        }}
+        } as React.CSSProperties}
       />
     </div>
   );
@@ -393,7 +395,7 @@ const MONOCHROME_BRANDS = new Set(["x"]);
 // Light themes: a brand color too pale for the paper background (TikTok cyan, Kick green) is
 // darkened, keeping its hue, until the mark reaches 3:1 against the darkest Papel surface, the
 // WCAG minimum for meaningful graphics.
-const LIGHT_THEMES = new Set<ThemeId>(["papel"]);
+const LIGHT_THEMES = new Set<ThemeId>(["papel", "nostalgia"]);
 const MAX_LUMINANCE_ON_PAPER = 0.197; // 3:1 against #DFD8CA (relative luminance ~0.691)
 const legibleColors = new Map<string, string>();
 

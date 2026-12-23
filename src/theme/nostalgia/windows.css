@@ -1,0 +1,475 @@
+/* The gradients of the title bars start from winXP (github.com/ShizukuIchi/winXP, MIT):
+   notice in README.md, "Licença e créditos". */
+/* Panels, dialogs, small windows and tips. */
+[data-theme="nostalgia"] {
+  /* The window frame: three lines of blue, lighter at the top left. The face is drawn inside a
+     blue ground, so no light seam shows between the lines at 125% or 150% scale. */
+  --nos-frame: linear-gradient(var(--nos-face), var(--nos-face)) 2px 2px / calc(100% - 4px) calc(100% - 4px) no-repeat, var(--nos-blue);
+  --nos-window: inset 1px 1px #166aee, inset -1px -1px #001ea0, inset 2px 2px #0855dd, inset -2px -2px #003bda, 3px 4px 9px rgba(0, 0, 0, 0.35);
+  --nos-edge: #0831d9 #00138c #00138c #0831d9;
+  /* Title bars, line by line: a light edge on top, a dark one below. */
+  --nos-title-shade: #0f1089;
+  --nos-title: linear-gradient(180deg, #0058ee 0, #3593ff 4%, #288eff 6%, #127dff 8%, #036ffc 10%, #0262ee 14%, #0057e5 20%, #0054e3 24%, #0055eb 56%, #005bf5 66%, #026afe 76%, #0062ef 86%, #0052d6 92%, #0040ab 94%, #003092);
+  --nos-title-off: linear-gradient(180deg, #7697e7 0, #7e9ee3 3%, #94afe8 6%, #97b4e9 8%, #82a5e4 14%, #7c9fe2 17%, #7996de 25%, #7b99e1 56%, #82a9e9 81%, #80a5e7 89%, #7b96e1 94%, #7a93df 97%, #6a80c4);
+  --nos-group: #d0d0bf;
+  --nos-group-title: #0046d5;
+  --nos-tip: #ffffe1;
+  /* An error card over the window: a dialog of the time does not dim what is behind it. */
+  --veil: transparent;
+
+  /* Only one window is in front: another program turns all of these pale, frame and all, and a dialog
+     turns the ones behind it. Dialogs, menus and tips are outside #root, so they keep their colours. */
+  &[data-nos-away],
+  &:has(> body > .st-dim) #root {
+    --nos-title: var(--nos-title-off);
+    --nos-title-shade: #3c57a8;
+    --nos-blue: #7b97e0;
+    --nos-edge: #8ba4e4 #6680c8 #6680c8 #8ba4e4;
+    --nos-frame: linear-gradient(var(--nos-face), var(--nos-face)) 2px 2px / calc(100% - 4px) calc(100% - 4px) no-repeat, var(--nos-blue);
+    --nos-window: inset 1px 1px #93abea, inset -1px -1px #6c86cf, inset 2px 2px #86a0e4, inset -2px -2px #7b95dc, 3px 4px 9px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Panels -------------------------------------------------------------------------------- */
+  .op-panel,
+  .op-plate {
+    border: 1px solid;
+    border-color: var(--nos-edge);
+    border-radius: 0;
+    background: var(--nos-frame);
+    box-shadow: var(--nos-window);
+  }
+
+  /* A panel inside another one is a group box. */
+  :is(.op-panel, .op-plate) :is(.op-panel, .op-plate) {
+    border-color: var(--nos-group);
+    border-radius: 4px;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* A panel that starts with its title. */
+  .op-panel[style*="padding: 28px"]:has(> .font-display:first-child) {
+    border-radius: 8px 8px 0 0;
+  }
+  .op-panel[style*="padding: 28px"] > .font-display:first-child {
+    margin: -28px -28px 0;
+    padding: 0 10px;
+    color: #fff;
+    background: var(--nos-title);
+    font: bold 13px/29px var(--nos-title-font) !important;
+    letter-spacing: 0;
+    text-transform: none;
+    text-shadow: 1px 1px 1px var(--nos-title-shade);
+  }
+
+  /* The card of a screen that failed: the message box, with its red mark. */
+  [class="op-panel"][role="alert"] {
+    position: relative;
+    padding: 22px 22px 20px 70px !important;
+  }
+  [class="op-panel"][role="alert"]::before {
+    content: "";
+    position: absolute;
+    top: 22px;
+    left: 22px;
+    width: 32px;
+    height: 32px;
+    background: var(--dl-icon-error, var(--lib-error)) center / contain no-repeat;
+  }
+  [class="op-panel"][role="alert"] > p {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+  }
+
+  /* A choice drawn as a card. */
+  .ui-card {
+    border: 1px solid #aca899;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+  .ui-card:hover:not(:disabled) {
+    border-color: var(--nos-select);
+    background: #eef3fb;
+  }
+  .ui-card[aria-pressed="true"] {
+    border-color: var(--nos-select);
+    background: #c1d2ee;
+    box-shadow: inset 0 0 0 1px var(--nos-select);
+  }
+  .ui-card-mark {
+    border: 1px solid #1b6e12;
+    color: #fff;
+    background: radial-gradient(circle at 32% 26%, #b6f29b, #3fb52f 55%, #1f8415);
+  }
+
+  /* Dialogs ------------------------------------------------------------------------------- */
+  .st-dim {
+    background: transparent;
+    opacity: 1;
+  }
+  /* With a dialog open, it has the focus: the window behind turns pale. */
+  &:has(> body > .st-dim) .notch-header-shell {
+    --nos-caption: var(--nos-title-off);
+  }
+  &[data-nos-away] .st-modal > header :is(header > button:last-child, .st-line > .st-icon:last-child, h2 > .st-icon):not(:hover) {
+    filter: saturate(0.55) brightness(1.2);
+  }
+  .op-panel.st-modal {
+    padding: 0 2px 2px;
+    border-radius: 8px 8px 0 0;
+    box-shadow: var(--nos-window), 5px 7px 18px rgba(0, 0, 0, 0.35);
+  }
+  .op-panel.st-modal > header {
+    position: relative;
+    flex: none;
+    min-height: 29px;
+    margin: 0 -2px;
+    padding: 0 5px 0 8px;
+    border: 0;
+    color: #fff;
+    background: var(--nos-title);
+  }
+  .op-panel.st-modal > header h2 {
+    gap: 6px;
+    min-width: 0;
+    color: #fff;
+    font: bold 13px/29px var(--nos-title-font);
+    letter-spacing: 0;
+    text-transform: none;
+    text-shadow: 1px 1px 1px var(--nos-title-shade);
+    white-space: nowrap;
+  }
+  .op-panel.st-modal > header h2 > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* A header with actions: the title bar on top, the actions in the tool bar below it. */
+  .op-panel.st-modal > header:has(> .st-line) {
+    justify-content: flex-end;
+    padding: 29px 6px 0;
+    background:
+      var(--nos-title) 0 0 / 100% 29px,
+      linear-gradient(#aca899, #aca899) 2px 100% / calc(100% - 4px) 1px,
+      linear-gradient(#f7f5ed, #e4dfcb) 2px 29px / calc(100% - 4px) 100%;
+    background-repeat: no-repeat;
+  }
+  .op-panel.st-modal > header:has(> .st-line) h2 {
+    position: absolute;
+    top: 0;
+    left: 8px;
+  }
+  .op-panel.st-modal > header > .st-line {
+    gap: 2px;
+    min-height: 34px;
+    color: #000;
+  }
+  .op-panel.st-modal > header > .st-line > .st-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 3px;
+  }
+  .op-panel.st-modal > header > .st-line > .st-icon:enabled:hover {
+    border-color: #cecdc5;
+    background: linear-gradient(#fff, #f4f3ec 60%, #e6e3d5);
+  }
+
+  /* The red button, and the blue one that goes back. The same drawing as the main window's. */
+  .op-panel.st-modal > header > button:last-child:enabled,
+  .op-panel.st-modal > header > .st-line > .st-icon:last-child,
+  .op-panel.st-modal > header h2 > .st-icon {
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath stroke='%23fff' stroke-width='2.4' stroke-linecap='square' d='M5.5 5.5l8 8M13.5 5.5l-8 8'/%3E%3C/svg%3E");
+    --paint: linear-gradient(135deg, #f5b9a2 0, #ea8160 20%, #de5029 46%, #d14118 62%, #ea6d42);
+    flex: none;
+    width: 21px !important;
+    height: 21px !important;
+    min-width: 0 !important;
+    min-height: 0;
+    margin: 0;
+    padding: 0 !important;
+    border: 1px solid #fff !important;
+    border-radius: 3px !important;
+    background: var(--glyph) center / 100% no-repeat, var(--paint) !important;
+    box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.3), inset -1px -1px 1px rgba(60, 10, 0, 0.45) !important;
+    transition: none;
+  }
+  .op-panel.st-modal > header > button:last-child:enabled:hover,
+  .op-panel.st-modal > header > .st-line > .st-icon:last-child:hover {
+    --paint: linear-gradient(135deg, #ffd9ca 0, #ffa98d 20%, #fb7650 46%, #f3623a 62%, #ff9a76);
+  }
+  .op-panel.st-modal > header > button:last-child:enabled:active,
+  .op-panel.st-modal > header > .st-line > .st-icon:last-child:active {
+    --paint: linear-gradient(135deg, #7d1f05 0, #97290b 30%, #ae3511 60%, #c54a20);
+  }
+  .op-panel.st-modal > header h2 > .st-icon {
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.2' d='M10 4L4.6 9.5 10 15M5 9.5h10.5'/%3E%3C/svg%3E");
+    --paint: linear-gradient(135deg, #94b6f8 0, #5b89ee 20%, #2a62e0 46%, #1f55d8 62%, #3f7cf3);
+  }
+  .op-panel.st-modal > header h2 > .st-icon:hover {
+    --paint: linear-gradient(135deg, #c3d8ff 0, #8ab0fc 20%, #5a90fa 46%, #4684f8 62%, #7fb0ff);
+  }
+  .op-panel.st-modal > header h2 > .st-icon:active {
+    --paint: linear-gradient(135deg, #0f3291 0, #17429f 30%, #1d4db6 60%, #2a62d2);
+  }
+  .op-panel.st-modal > header > .st-line > .st-icon:last-child {
+    position: absolute;
+    top: 4px;
+    right: 5px;
+  }
+  .op-panel.st-modal > header > button > *,
+  .op-panel.st-modal > header > .st-line > .st-icon:last-child > *,
+  .op-panel.st-modal > header h2 > .st-icon > * {
+    display: none;
+  }
+  .op-panel.st-modal > header button:focus-visible {
+    outline: 1px dotted #fff;
+    outline-offset: -4px;
+  }
+  .op-panel.st-modal > header > .st-line > :not(:last-child):focus-visible {
+    outline-color: #000;
+  }
+
+  .op-panel.st-modal > footer {
+    border-top: 1px solid #aca899;
+    color: #000;
+    box-shadow: inset 0 1px #fff;
+  }
+  .st-body > section + section {
+    border-left-color: #aca899;
+    box-shadow: inset 1px 0 #fff;
+  }
+  .st-modal:focus {
+    outline: none;
+  }
+  .st-share > .phone-pick-line {
+    padding: 12px 10px;
+    color: #000;
+  }
+  /* The studio gives every plain button 28px; a check box keeps its 13. */
+  .st-modal label > button[role="switch"] {
+    min-height: 0;
+  }
+
+  /* Small windows that open from a button: a narrow title bar over the frame. ------------- */
+  .dl-preset-pop,
+  .bd-calendar {
+    animation: ui-fade-in 160ms linear;
+  }
+  /* The five-minute step is a plain sign, like the minus beside it. */
+  .bd-calendar .bd-clock-row {
+    --nos-icon-color: none;
+  }
+  .dl-preset-pop-title,
+  .bd-calendar > .bd-clock-row:first-child {
+    min-height: 21px;
+    padding: 0 7px;
+    color: #fff;
+    background: var(--nos-title);
+    font: bold 11px/21px var(--nos-title-font);
+    text-shadow: 1px 1px 1px var(--nos-title-shade);
+  }
+  .dl-preset-pop-title {
+    margin: -12px -12px 2px;
+  }
+  /* A recent folder takes two lines in its menu. */
+  .lang-pop-row.dl-recent-row {
+    gap: 0;
+    height: auto;
+    min-height: 34px;
+    padding: 4px 8px 5px;
+  }
+  .dl-recent-name {
+    font-weight: 400;
+  }
+
+  /* The calendar, as in the window of the clock. */
+  .bd-calendar.op-panel {
+    gap: 7px;
+    width: min(256px, calc(100vw - 20px));
+    padding: 10px;
+    border: 1px solid;
+    border-color: var(--nos-edge);
+    border-radius: 0;
+    background: var(--nos-frame);
+    font-size: 11px;
+  }
+  .bd-calendar > .bd-clock-row:first-child {
+    margin: -10px -10px 3px;
+  }
+  .bd-calendar > .bd-clock-row:first-child :is(strong, small) {
+    color: #fff;
+    font: inherit;
+  }
+  .bd-calendar > .bd-clock-row:first-child small {
+    font: 11px/21px var(--font-sans);
+  }
+  .bd-calendar :is(button, input) {
+    height: 23px;
+    min-height: 23px;
+    font-size: 11px;
+    font-weight: 400;
+  }
+  .bd-calendar input {
+    border: 1px solid var(--nos-field);
+    border-radius: 0;
+    color: #000;
+    background: #fff;
+  }
+  .bd-calendar button {
+    min-width: 28px;
+    border: 1px solid #003c74;
+    border-radius: 3px;
+    color: #000;
+    background: var(--nos-button);
+  }
+  .bd-calendar button:hover {
+    border-color: #003c74;
+    box-shadow: var(--nos-hover);
+  }
+  .bd-calendar button:active {
+    background: var(--nos-button-down);
+    box-shadow: none;
+  }
+  .bd-calendar button:disabled {
+    border-color: #c9c7ba;
+    color: #a1a192;
+    background: #f5f4ea;
+    box-shadow: none;
+    opacity: 1;
+  }
+  .bd-calendar .bd-apply {
+    font-weight: 700;
+  }
+  .bd-calendar .bd-apply:not(:disabled, :hover) {
+    box-shadow: var(--nos-default);
+  }
+  /* The month on a blue band, and its days on white. */
+  .bd-calendar > .bd-clock-row:has(+ .bd-days) {
+    margin-bottom: -7px;
+    padding: 2px 3px;
+    border: 1px solid var(--nos-field);
+    border-bottom: 0;
+    color: #fff;
+    background: var(--nos-select);
+  }
+  .bd-calendar > .bd-clock-row:has(+ .bd-days) button {
+    width: 21px;
+    min-width: 0;
+    height: 19px;
+    min-height: 0;
+    padding: 0;
+  }
+  .bd-calendar > .bd-clock-row:has(+ .bd-days) button svg {
+    width: 12px;
+    height: 12px;
+  }
+  .bd-days {
+    gap: 0;
+    padding: 1px 6px 5px;
+    border: 1px solid var(--nos-field);
+    border-top: 0;
+    background: #fff;
+  }
+  .bd-days small {
+    margin-bottom: 3px;
+    padding-block: 4px 3px;
+    border-bottom: 1px solid #aca899;
+    color: var(--nos-group-title);
+  }
+  .bd-days button {
+    height: 20px;
+    min-height: 20px;
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: none;
+  }
+  .bd-days button:hover {
+    border-color: transparent;
+    background: #dce6f6;
+    box-shadow: none;
+  }
+  .bd-days button[data-outside="true"] {
+    color: #6d6a5e;
+  }
+  .bd-days button[aria-pressed="true"] {
+    color: #fff;
+    background: var(--nos-select);
+  }
+  .bd-days button[aria-current="date"] {
+    border-color: #c00;
+  }
+  .bd-calendar :focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+  }
+  .bd-calendar input:focus-visible {
+    outline: none;
+  }
+  .bd-days button:focus-visible {
+    outline-color: currentColor;
+    outline-offset: -3px;
+  }
+
+  /* Tips ---------------------------------------------------------------------------------- */
+  .ui-tooltip {
+    padding: 2px 5px 3px;
+    border: 1px solid #000;
+    border-radius: 0;
+    color: #000;
+    background: var(--nos-tip);
+    box-shadow: 2px 2px 2px rgba(0, 0, 0, 0.3);
+    font-size: 11px;
+    animation-duration: 160ms;
+  }
+  /* The shortcut is plain text in parentheses, one space after the name: "Play (Space)". */
+  .ui-tooltip:has(> .ui-tooltip-key) {
+    gap: 3px;
+  }
+  .ui-tooltip-key {
+    border: 0;
+    background: none !important; /* the page's key caps are painted with it */
+    box-shadow: none;
+    font: inherit;
+    white-space: nowrap;
+    opacity: 1;
+  }
+  .ui-tooltip-key::before {
+    content: "(";
+  }
+  .ui-tooltip-key::after {
+    content: ")";
+  }
+
+  /* Files dragged over the window: the blue of a selection, and what the drop does. */
+  .st-drop {
+    inset: 0;
+    width: fit-content;
+    height: fit-content;
+    margin: auto;
+    padding: 14px 20px 15px 16px;
+    border: 1px solid #000;
+    border-radius: 0;
+    color: #000;
+    background: var(--nos-tip);
+    box-shadow: 3px 3px 4px rgba(0, 0, 0, 0.35), 0 0 0 100vmax rgba(49, 106, 197, 0.42);
+    opacity: 1;
+  }
+  .st-drop::before {
+    content: "";
+    position: fixed;
+    inset: 6px;
+    border: 1px dotted #fff;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.dl-preset-pop, .bd-calendar) {
+      animation: none;
+    }
+  }
+  &[data-reduce-motion="true"] :is(.dl-preset-pop, .bd-calendar) {
+    animation: none;
+  }
+}

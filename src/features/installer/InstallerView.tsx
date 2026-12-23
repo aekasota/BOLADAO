@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { Check, Download, Minus, Play, Trash2, X } from "lucide-react";
+import { Check, Download, Minus, Play, Trash2, X } from "../../ui/icons";
 import {
   api,
   BinsStatusPayload,

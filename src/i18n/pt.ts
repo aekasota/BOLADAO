@@ -322,6 +322,7 @@ export const pt = {
         acido: "Ácido",
         cobalto: "Cobalto",
         breu: "Breu",
+        nostalgia: "Nostalgia",
       },
       intensity: "Intensidade do fundo Op-Art",
       density: "Densidade das faixas topográficas",

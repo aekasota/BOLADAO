@@ -1,6 +1,6 @@
 [package]
 name = "boladao"
-version = "2.0.0"
+version = "2.1.0"
 description = "Boladão — Downloader desktop com yt-dlp, Deno e FFmpeg embutidos"
 authors = ["hyak"]
 edition = "2021"

@@ -49,7 +49,11 @@ fn portable(cfg: &AppSettings) -> Portable {
     }
     Portable {
         version: 1,
-        theme: cfg.theme.clone(),
+        // A version without Nostalgia refuses a backup that names it.
+        theme: match cfg.theme {
+            crate::settings::ThemeId::Nostalgia => crate::settings::ThemeId::Papel,
+            theme => theme,
+        },
         reduce_motion: cfg.reduce_motion,
         intensity: Some(cfg.shader_intensity),
         density: Some(cfg.shader_stripe_density),
@@ -60,6 +64,19 @@ fn portable(cfg: &AppSettings) -> Portable {
         cache_mb: cfg.cache_limit_mb,
         bands: Some(cfg.agenda.periods.clone()),
         custom_presets: presets,
+    }
+}
+/// A backup made in Nostalgia says Papel (see `portable`), and the list of changes shows no other
+/// theme: whoever restores one while in Nostalgia stays in it.
+fn restored_theme(
+    current: crate::settings::ThemeId,
+    saved: crate::settings::ThemeId,
+) -> crate::settings::ThemeId {
+    use crate::settings::ThemeId::{Nostalgia, Papel};
+    if current == Nostalgia && saved == Papel {
+        Nostalgia
+    } else {
+        saved
     }
 }
 fn write(path: &Path, data: &Portable) -> Result<usize, String> {
@@ -327,7 +344,7 @@ fn portable_file(
         }
     }
     let mut next = cfg.clone();
-    next.theme = data.theme;
+    next.theme = restored_theme(cfg.theme, data.theme);
     next.reduce_motion = data.reduce_motion;
     if let Some(v) = data.intensity {
         next.shader_intensity = v;
@@ -533,4 +550,18 @@ fn portable_guardrails() {
     assert!(read(&p).is_err());
     fs::write(&p, vec![0; MAX + 1]).unwrap();
     assert!(read(&p).is_err());
+}
+
+#[test]
+fn restoring_a_backup_keeps_nostalgia() {
+    use crate::settings::ThemeId::{Nostalgia, Papel, Sangue};
+    let cfg = AppSettings {
+        theme: Nostalgia,
+        ..Default::default()
+    };
+    let saved = portable(&cfg);
+    assert_eq!(saved.theme, Papel);
+    assert_eq!(restored_theme(Nostalgia, saved.theme), Nostalgia);
+    assert_eq!(restored_theme(Nostalgia, Sangue), Sangue);
+    assert_eq!(restored_theme(Sangue, Papel), Papel);
 }

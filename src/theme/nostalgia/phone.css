@@ -1,0 +1,792 @@
+/* The phones panel: a messenger of the early 2000s. Lights and drawings come from tray.css, the window frame from windows.css. */
+[data-theme="nostalgia"] {
+  --tray-sky: linear-gradient(180deg, #fff, #e6eefb 45%, #cbdbf6);
+  --tray-sky-line: #8faee0;
+
+  .op-panel.phone-panel {
+    /* Wider than the other themes by what the frame and the 17 px scroll bar take. */
+    width: 346px;
+    padding: 0 2px 2px;
+    /* 1 px lower: it ends together with the cards behind it, whose edge looked like a chipped frame. */
+    margin-bottom: -1px;
+    border-radius: 8px 8px 0 0;
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .op-panel.phone-panel[data-size="large"] {
+    width: 420px;
+  }
+  .phone-panel .phone-text-action {
+    height: 20px;
+    color: #003cb3;
+    font-size: 11px;
+    text-decoration: underline;
+    text-underline-offset: 1px;
+  }
+  .phone-panel .phone-text-action:hover:not(:disabled) {
+    color: #a83200;
+  }
+  .phone-panel :is(.phone-text-action, .phone-icon):focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: 0;
+  }
+
+  /* Title bar */
+  .phone-head {
+    min-height: 0;
+    height: 29px;
+    margin: 0 -2px;
+    padding: 0 5px 0 8px;
+    background: var(--nos-title);
+  }
+  .phone-head h2,
+  .phone-head-conversation .phone-head-name strong {
+    height: auto;
+    overflow: hidden;
+    color: #fff;
+    font: bold 13px/20px var(--nos-title-font);
+    text-overflow: ellipsis;
+    text-shadow: 1px 1px 1px var(--nos-title-shade);
+    white-space: nowrap;
+  }
+  .phone-head h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .phone-head h2::before,
+  .phone-head-conversation::before {
+    content: "";
+    flex: none;
+    width: 16px;
+    height: 16px;
+    background: var(--tray-i-phone-small) center / contain no-repeat;
+  }
+  /* The same buttons as the main window: another phone, the size of the panel, close. */
+  .phone-panel .phone-head-tools > .phone-icon,
+  .phone-panel .phone-head-conversation > .phone-icon:nth-last-child(-n + 2) {
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M4 4h11v11H4zM5 7v7h9V7z'/%3E%3C/svg%3E");
+    --paint: linear-gradient(135deg, #94b6f8 0, #5b89ee 20%, #2a62e0 46%, #1f55d8 62%, #3f7cf3);
+    width: 21px;
+    height: 21px;
+    border: 1px solid #fff;
+    border-radius: 3px;
+    background: var(--glyph) center / 100% no-repeat, var(--paint) !important;
+    box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.3), inset -1px -1px 1px rgba(8, 36, 150, 0.6);
+  }
+  .phone-panel[data-size="large"] .phone-head .phone-icon[aria-pressed="true"] {
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M7 3h9v8h-3v-1h2V5H8v1H7zM3 7h9v9H3zM4 9v6h7V9z'/%3E%3C/svg%3E") !important;
+  }
+  .phone-panel .phone-head-tools > [data-pair] {
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath fill='%23fff' d='M8 4h3v4h4v3h-4v4H8v-4H4V8h4z'/%3E%3C/svg%3E");
+  }
+  .phone-panel .phone-head-tools > .phone-icon:last-child,
+  .phone-panel .phone-head-conversation > .phone-icon:last-child {
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath stroke='%23fff' stroke-width='2.4' stroke-linecap='square' d='M5.5 5.5l8 8M13.5 5.5l-8 8'/%3E%3C/svg%3E");
+    --paint: linear-gradient(135deg, #f5b9a2 0, #ea8160 20%, #de5029 46%, #d14118 62%, #ea6d42);
+    box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.3), inset -1px -1px 1px rgba(125, 25, 0, 0.6);
+  }
+  .phone-panel .phone-head :is(.phone-head-tools > .phone-icon, .phone-icon:nth-last-child(-n + 2)):hover:not([aria-disabled="true"]) {
+    --paint: linear-gradient(135deg, #c3d8ff 0, #8ab0fc 20%, #5a90fa 46%, #4684f8 62%, #7fb0ff);
+  }
+  .phone-panel .phone-head .phone-icon:last-child:hover:not([aria-disabled="true"]) {
+    --paint: linear-gradient(135deg, #ffd9ca 0, #ffa98d 20%, #fb7650 46%, #f3623a 62%, #ff9a76);
+  }
+  .phone-panel .phone-head :is(.phone-head-tools > .phone-icon, .phone-icon:nth-last-child(-n + 2)):active:not([aria-disabled="true"]) {
+    --paint: linear-gradient(135deg, #0f3291 0, #17429f 30%, #1d4db6 60%, #2a62d2);
+  }
+  .phone-panel .phone-head .phone-icon:last-child:active:not([aria-disabled="true"]) {
+    --paint: linear-gradient(135deg, #7d1f05 0, #97290b 30%, #ae3511 60%, #c54a20);
+  }
+  .phone-panel .phone-head .phone-icon[aria-disabled="true"] {
+    --paint: linear-gradient(135deg, #c5d5f7 0, #9bb4ee 22%, #7898e4 50%, #7090e0 65%, #90adf0);
+    opacity: 1;
+  }
+  .phone-panel .phone-head :is(.phone-head-tools > .phone-icon, .phone-icon:nth-last-child(-n + 2)):focus-visible {
+    outline: 1px dotted #fff;
+    outline-offset: -4px;
+  }
+  .phone-head :is(.phone-head-tools > .phone-icon, .phone-icon:nth-last-child(-n + 2)) > svg {
+    display: none;
+  }
+  .phone-panel :is(.phone-icon, .phone-avatar) svg:not([class]) {
+    background: var(--tray-i-phone-plus) center / contain no-repeat;
+  }
+  .phone-panel :is(.phone-icon, .phone-avatar) svg:not([class]) > * {
+    display: none;
+  }
+  /* A conversation: the name goes on the title bar, the rest on a toolbar under it. */
+  .phone-head-conversation {
+    height: auto;
+    display: grid;
+    grid-template: 29px 34px / auto auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0;
+    padding: 0 0 1px;
+    border: 0;
+    /* The title goes from edge to edge; the toolbar stays inside the frame, which shows at its sides. */
+    background:
+      var(--nos-title) 0 0 / 100% 29px no-repeat,
+      linear-gradient(var(--tray-sky-line), var(--tray-sky-line)) 2px 100% / calc(100% - 4px) 1px no-repeat,
+      var(--tray-sky) 2px 29px / calc(100% - 4px) 34px no-repeat;
+  }
+  .phone-head-conversation::before {
+    grid-area: 1 / 1;
+    margin-left: 8px;
+  }
+  .phone-head-conversation .phone-head-name {
+    display: contents;
+  }
+  .phone-head-conversation .phone-head-name strong,
+  .phone-rename {
+    grid-area: 1 / 1 / 2 / 4;
+    margin: 0 8px 0 30px;
+  }
+  .phone-rename {
+    width: auto;
+    height: 20px;
+    padding: 0 4px;
+    border: 1px solid #003c74;
+    border-radius: 0;
+    background: #fff;
+    font-size: 11px;
+  }
+  .phone-head-conversation .phone-head-name > span {
+    grid-area: 2 / 3;
+    margin-left: 6px;
+    font-size: 11px;
+  }
+  .phone-head-conversation > .phone-icon:nth-last-child(2) {
+    grid-area: 1 / 4;
+    margin-right: 2px;
+  }
+  .phone-head-conversation > .phone-icon:last-child {
+    grid-area: 1 / 5;
+    margin-right: 5px;
+  }
+  .phone-head-conversation > .phone-avatar {
+    grid-area: 2 / 2;
+    margin-left: 7px;
+  }
+  .phone-head-conversation > button:nth-last-child(3) {
+    grid-area: 2 / 4 / 3 / 6;
+    justify-self: end;
+    margin-right: 5px;
+  }
+  /* "Back": the round green button of the folders. */
+  .phone-head-conversation > .phone-icon:first-child,
+  .phone-head-conversation > .phone-icon:first-child:hover:not(:disabled) {
+    grid-area: 2 / 1;
+    width: 24px;
+    height: 24px;
+    margin-left: 7px;
+    border: 1px solid #1f6a15;
+    border-radius: 50%;
+    color: #fff;
+    background: radial-gradient(circle at 36% 26%, #d6f8c2 0, #7cd45c 26%, #36a022 62%, #1f7a12);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85), 1px 1px 2px 1px rgba(20, 50, 90, 0.35);
+  }
+  .phone-head-conversation > .phone-icon:first-child:hover {
+    filter: brightness(1.1);
+  }
+  .phone-head-conversation > .phone-icon:first-child:active:not(:disabled) {
+    background: linear-gradient(160deg, #175f0d, #2b8a19 55%, #45ac2c);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85), inset 1px 1px 3px rgba(0, 40, 0, 0.7);
+    filter: none;
+  }
+  .phone-head-conversation > .phone-icon:first-child svg {
+    width: 15px;
+    height: 15px;
+    margin-left: -1px;
+    stroke-width: 4;
+    filter: drop-shadow(0 1px 0 rgba(10, 60, 0, 0.7));
+  }
+
+  .phone-panel .phone-icon {
+    border-radius: 3px;
+    color: #1f3f7a;
+    transition: none;
+  }
+  .phone-panel .phone-icon svg {
+    max-width: 18px;
+    max-height: 18px;
+  }
+  .phone-panel :is(.phone-strip, .phone-body, .phone-timeline, .phone-composer) .phone-icon:is(:hover, [data-state="open"]):not(:disabled, .phone-send),
+  .phone-head-conversation > button:nth-last-child(3):is(:hover, [data-state="open"]):not(:disabled) {
+    border-color: var(--nos-select);
+    color: #003399;
+    background: #c1d2ee;
+  }
+  .phone-panel :is(.phone-strip, .phone-body, .phone-timeline, .phone-composer) .phone-icon:active:not(:disabled, .phone-send),
+  .phone-head-conversation > button:nth-last-child(3):active:not(:disabled) {
+    background: #98b5e2;
+  }
+
+  /* Connection: the button is 23 px high, with 4 px free above and below it. */
+  .phone-strip {
+    height: 32px;
+    padding: 0 8px 0 10px;
+    border-bottom-color: var(--tray-sky-line);
+    color: #000;
+    background: var(--tray-sky);
+    font-size: 11px;
+  }
+  .phone-strip-ip {
+    color: #44423a;
+    font-size: 11px;
+  }
+  .phone-strip:not(.phone-strip-auto) .phone-strip-text {
+    padding: 3px 0 3px 3px;
+  }
+  .phone-strip:not(.phone-strip-auto) .phone-strip-text::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--tray-led-away);
+    box-shadow: 0 0 0 1px #8a5a00;
+  }
+  .phone-strip:has(.phone-strip-ip) .phone-strip-text::before {
+    background: var(--tray-led-on);
+    box-shadow: 0 0 0 1px #0a5a05, 0 0 4px 1px rgba(90, 230, 60, 0.6);
+  }
+  .phone-strip:has(.phone-strip-end) .phone-strip-text::before {
+    background: var(--tray-led-off);
+    box-shadow: 0 0 0 1px #5b6169;
+  }
+  .phone-strip .ui-btn {
+    height: 23px !important;
+  }
+  .phone-strip .phone-icon {
+    width: 24px;
+    height: 23px;
+  }
+  .phone-strip-auto,
+  .phone-strip-error,
+  .phone-note {
+    height: auto;
+    min-height: 26px;
+    padding: 4px 8px 4px 10px;
+    border-bottom: 1px solid #aca899;
+    color: #000;
+    background: #ffffe1;
+    font-size: 11px;
+  }
+
+  /* Contacts */
+  .phone-body {
+    padding: 0;
+    overflow-y: auto;
+    background: #fff;
+  }
+  .phone-panel .phone-body > .phone-center {
+    margin: 8px 12px 14px;
+  }
+  .phone-convo {
+    height: 44px;
+    overflow: hidden;
+    gap: 8px;
+    padding: 0 8px 0 7px;
+    border-radius: 0;
+    transition: none;
+  }
+  .phone-convo:hover {
+    background: #e8f0fc;
+  }
+  .phone-convo:focus-visible {
+    outline: 1px dotted #ce953a;
+    outline-offset: -1px;
+    background: var(--nos-select);
+  }
+  .phone-convo:focus-visible :is(strong, span, time) {
+    color: #fff !important;
+  }
+  .phone-convo:focus-visible .phone-convo-side b {
+    color: #003399;
+    background: #fff;
+  }
+  .phone-convo-name strong {
+    font-size: 11px;
+  }
+  .phone-convo-name span,
+  .phone-convo-preview,
+  .phone-convo-side time,
+  .phone-convo-side b {
+    font-size: 11px;
+  }
+  .phone-convo-preview {
+    color: #55534a;
+  }
+  .phone-convo-side b {
+    min-width: 17px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 3px;
+    line-height: 16px;
+  }
+  .phone-avatar,
+  .phone-avatar[data-size="26"] {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .phone-avatar svg {
+    width: 26px;
+    height: 26px;
+  }
+  .phone-avatar[data-size="26"] svg {
+    width: 24px;
+    height: 24px;
+  }
+  .phone-avatar[data-state="offline"] svg {
+    filter: grayscale(1) opacity(0.62);
+  }
+  .phone-avatar i,
+  .phone-avatar[data-size="26"] i,
+  .phone-avatar[data-state="offline"]::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 9px;
+    height: 9px;
+    border: 0;
+    border-radius: 50%;
+    outline: 0;
+    background: var(--tray-led-on);
+    box-shadow: 0 0 0 1px #0a5a05, 0 0 4px 2px rgba(90, 230, 60, 0.55);
+  }
+  /* Away: the little clock of the messengers. */
+  .phone-avatar[data-state="away"] i {
+    border: 0;
+    background: linear-gradient(#5c3600, #5c3600) 4px 2px / 1px 3px no-repeat, linear-gradient(#5c3600, #5c3600) 4px 5px / 3px 1px no-repeat, var(--tray-led-away);
+    box-shadow: 0 0 0 1px #8a5a00, 0 0 4px 1px rgba(255, 200, 60, 0.5);
+  }
+  .phone-avatar[data-state="offline"]::after {
+    background: var(--tray-led-off);
+    box-shadow: 0 0 0 1px #6b7280;
+  }
+
+  /* Invite: a blue box of the task pane */
+  .phone-invite {
+    margin: 8px;
+    padding: 10px;
+    border: 1px solid #9ebbe8;
+    border-radius: 4px 4px 0 0;
+    background: linear-gradient(180deg, #f5f8fe, #d9e5fa);
+  }
+  .phone-panel .phone-invite :is(.phone-meta, .phone-small) {
+    color: #333;
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .phone-panel .phone-invite .phone-invite-scan {
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .phone-qr {
+    border: 1px solid var(--nos-field);
+    border-radius: 0;
+  }
+  .phone-pin {
+    color: #003399;
+  }
+  .phone-invite-locked {
+    color: #000;
+    font-size: 11px;
+  }
+  .phone-panel :is(.phone-invite-locked, .phone-failure, .phone-strip-error, .phone-card-error, .phone-card-note) > svg {
+    width: 16px;
+    height: 16px;
+    margin-top: 0;
+    background: var(--tray-i-warn) center / contain no-repeat;
+  }
+  .phone-panel .phone-note > svg {
+    width: 16px;
+    height: 16px;
+    background: var(--tray-i-info) center / contain no-repeat;
+  }
+  .phone-panel .phone-failure > svg {
+    width: 32px;
+    height: 32px;
+  }
+  .phone-panel :is(.phone-invite-locked, .phone-failure, .phone-strip-error, .phone-card-error, .phone-card-note, .phone-note) > svg > * {
+    display: none;
+  }
+
+  /* Empty and failed */
+  .phone-empty {
+    padding: 22px 16px 20px;
+  }
+  .phone-empty::before {
+    content: "";
+    align-self: center;
+    width: 48px;
+    height: 48px;
+    background: var(--tray-i-phone) center / contain no-repeat;
+  }
+  .phone-empty h3 {
+    font-size: 12px;
+  }
+  .phone-panel :is(.phone-empty, .phone-failure) p {
+    color: #000;
+    font-size: 11px;
+    line-height: 15px;
+  }
+
+  /* The list hangs from its field: the component leaves 5 px between them. */
+  &:has(.phone-address[data-state="open"]) .phone-address-menu[data-side="bottom"] {
+    margin-top: -6px;
+  }
+  &:has(.phone-address[data-state="open"]) .phone-address-menu[data-side="top"] {
+    margin-bottom: -6px;
+  }
+
+  /* Older messages on their way: the bar with no size yet, instead of an empty box. */
+  .phone-older {
+    box-sizing: border-box;
+    height: 14px;
+    margin-bottom: 10px;
+    padding: 2px;
+    border: 1px solid #686868;
+    border-radius: 4px;
+    background: var(--nos-gaps) 0 0 / 50px 100% no-repeat, var(--nos-green) 0 0 / 48px 100% no-repeat, #fff;
+    background-origin: content-box;
+    background-clip: content-box;
+    background-position-x: round(calc((100% + 100px) * var(--nos-run) - 50px), 10px);
+    box-shadow: inset 0 1px 1px #bebebe, inset 0 0 0 1px #efefef;
+    animation: nos-run 2.4s linear infinite;
+  }
+  &[data-reduce-motion="true"] .phone-older {
+    animation: none;
+    --nos-run: 0.5;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .phone-older {
+      animation: none;
+      --nos-run: 0.5;
+    }
+  }
+
+  /* The talk: who says it on one line, the text under it, no bubbles. */
+  .phone-timeline {
+    padding: 6px 4px 8px 10px;
+    background: #fff;
+  }
+  .phone-item,
+  .phone-item[data-side="out"],
+  .phone-text[data-side="out"] {
+    align-items: flex-start;
+  }
+  .phone-text[data-side="out"] .phone-text-row {
+    flex-direction: row;
+  }
+  .phone-item {
+    margin-top: 8px;
+  }
+  .phone-item[data-near] {
+    margin-top: 1px;
+  }
+  .phone-item[data-near]:has(> .phone-card) {
+    margin-top: 6px;
+  }
+  .phone-says {
+    max-width: 100%;
+    overflow: hidden;
+    margin: 0;
+    color: #55534a;
+    font-size: 11px;
+    line-height: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* An empty talk has nothing to scroll. */
+  .phone-timeline:has(.phone-empty-conversation, .phone-failure) {
+    overflow-y: auto;
+  }
+  .phone-panel .ui-bubble {
+    max-width: 270px;
+    padding: 1px 0 1px 10px;
+    border: 0;
+    border-radius: 0;
+    color: #000;
+    background: transparent;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .phone-panel[data-size="large"] .ui-bubble {
+    max-width: 344px;
+  }
+  .phone-panel .ui-bubble[data-side="out"] {
+    color: #003399;
+  }
+  .phone-panel .ui-bubble[data-failed] {
+    color: #66645a;
+    opacity: 1;
+  }
+  .phone-panel .ui-bubble[data-side="out"] ::selection {
+    color: #fff;
+    background: var(--nos-select);
+  }
+  .phone-panel .ui-bubble .ui-bubble-time {
+    right: 0;
+    bottom: 1px;
+    color: #6b6960;
+    font-size: 10px;
+  }
+  .phone-panel .ui-bubble-spacer {
+    font-size: 10px;
+  }
+  .phone-links,
+  .phone-not-sent {
+    padding-left: 10px;
+  }
+  .phone-day,
+  .phone-unread {
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 6px;
+    color: #55534a;
+    font-size: 11px;
+  }
+  .phone-day::before,
+  .phone-day::after,
+  .phone-unread::before,
+  .phone-unread::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #c5d5ee;
+  }
+  .phone-day span {
+    height: auto;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: none;
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .phone-unread {
+    color: #b34700;
+  }
+  .phone-unread::before,
+  .phone-unread::after {
+    background: #f0b98c;
+  }
+  .phone-jump {
+    right: 25px;
+    width: 26px;
+    height: 26px;
+    border: 1px solid #003c74;
+    border-radius: 3px;
+    color: #1f3f7a;
+    background: var(--nos-button);
+  }
+  .phone-jump:hover {
+    box-shadow: var(--nos-hover);
+  }
+  .phone-jump i {
+    top: -3px;
+    right: -3px;
+    width: 8px;
+    height: 8px;
+    background: var(--tray-led-new);
+    box-shadow: 0 0 0 1px #8c3500;
+  }
+
+  /* Cards: transfers and requests, written inside the talk */
+  .phone-card,
+  .phone-card[data-side="out"],
+  .phone-panel[data-size="large"] .phone-card,
+  .phone-panel[data-size="large"] .phone-card[data-side="out"] {
+    width: 100%;
+    padding: 7px 9px 8px;
+    border: 1px solid #a9c0e8;
+    border-radius: 0;
+    background: linear-gradient(180deg, #fbfcff, #e9f0fc);
+  }
+  /* What I sent keeps to the right, as in the other themes: that is what tells the two sides apart. */
+  .phone-panel .phone-item[data-side="out"] > .phone-card {
+    width: calc(100% - 20px) !important;
+    margin-left: 20px;
+  }
+  .phone-card .phone-links {
+    padding-left: 22px;
+  }
+  .phone-card[data-compact],
+  .phone-panel[data-size="large"] .phone-card[data-compact] {
+    padding: 5px 9px;
+    border-color: #d0d0bf;
+    background: #faf9f4;
+  }
+  .phone-card-head > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .phone-card :is(.phone-card-body, .phone-card-meta, .phone-card-mono, .phone-card-error, .phone-card-note, .phone-path) {
+    font-size: 11px;
+    line-height: 14px;
+  }
+  /* What sits on one line shares one line height; the link button is as tall as its text. */
+  .phone-card :is(.phone-card-head strong, .phone-card-line, .phone-card-time, .phone-file-name, .phone-file-size, .phone-file-note) {
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .phone-card :is(.phone-file, .phone-card-line, .phone-card-error) .phone-text-action {
+    height: 15px;
+    line-height: 15px;
+  }
+  .phone-card :is(.phone-card-body, .phone-card-mono, .phone-path, .phone-file-name, .phone-card-error) {
+    color: #000;
+  }
+  .phone-card :is(.phone-file, .phone-dupes > *) {
+    height: 24px;
+    min-height: 24px;
+  }
+  .phone-card-line {
+    min-height: 20px;
+  }
+  .phone-card .ui-disclosure-summary {
+    min-height: 26px;
+    font-size: 11px;
+  }
+  .phone-sm-button {
+    height: 23px;
+    border: 1px solid #003c74;
+    border-radius: 3px;
+    background: var(--nos-button);
+    font-size: 11px;
+  }
+  .phone-sm-button:hover:not(:disabled) {
+    border-color: #003c74;
+    box-shadow: var(--nos-hover);
+  }
+
+  /* Writing */
+  .phone-composer {
+    align-items: stretch;
+    padding: 7px 8px 8px;
+    border-top: 1px solid var(--tray-sky-line);
+    background: var(--tray-sky);
+  }
+  .phone-composer .phone-icon-36 {
+    height: auto;
+    min-height: 34px;
+  }
+  .phone-field textarea {
+    min-height: 34px;
+    padding: 8px 6px;
+    border-color: var(--nos-field);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .phone-field textarea:focus {
+    border-color: var(--nos-field);
+  }
+  /* The counter takes a line of its own over the field: inside, it fell on the text and the scroll bar. */
+  .phone-field:has(.phone-counter) {
+    padding-top: 15px;
+  }
+  .phone-composer:has(.phone-counter) .phone-send {
+    margin-top: 15px;
+  }
+  .phone-counter {
+    top: 0;
+    right: 0;
+    color: #44423a;
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .phone-composer .phone-send {
+    border: 1px solid #003c74;
+    border-radius: 3px;
+    color: #1f3f7a;
+    background: var(--nos-button);
+  }
+  .phone-composer .phone-send:hover:not(:disabled) {
+    color: #1f3f7a;
+    background: var(--nos-button);
+    box-shadow: var(--nos-hover);
+  }
+  .phone-composer .phone-send:active:not(:disabled) {
+    background: var(--nos-button-down);
+    box-shadow: none;
+  }
+  .phone-composer .phone-send:disabled {
+    border-color: #c9c7ba;
+    background: #f5f4ea;
+  }
+  .phone-composer .phone-send:disabled svg {
+    filter: grayscale(1) opacity(0.45);
+  }
+  .phone-offline {
+    height: 40px;
+    padding: 0 8px 0 10px;
+    border-top: 1px solid var(--tray-sky-line);
+    color: #000;
+    background: var(--tray-sky);
+    font-size: 11px;
+  }
+
+  /* Questions: a message box inside the window */
+  .phone-sheet {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 4px 12px;
+    padding: 12px;
+    border-top: 1px solid #aca899;
+    box-shadow: inset 0 1px #fff;
+    background: var(--nos-face);
+  }
+  .phone-sheet-floating {
+    right: 2px;
+    bottom: 2px;
+    left: 2px;
+  }
+  .phone-sheet::before {
+    content: "";
+    grid-row: 1 / span 2;
+    width: 32px;
+    height: 32px;
+    background: var(--tray-i-warn) center / contain no-repeat;
+  }
+  .phone-sheet > :not(.phone-sheet-actions) {
+    grid-column: 2;
+  }
+  .phone-panel .phone-sheet :is(strong, p) {
+    color: #000;
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .phone-sheet-actions {
+    margin-top: 8px;
+  }
+  /* The buttons of a message box go in the middle; a window with fields keeps them on the right. */
+  .phone-sheet > .phone-sheet-actions {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+  .phone-sheet-actions .ui-btn {
+    min-width: 75px;
+  }
+  /* The one Enter presses has the blue ring, also when the box was opened with the mouse. */
+  .phone-sheet-actions .ui-btn:focus:not(:hover, :active, :disabled) {
+    background: var(--nos-face-in), var(--nos-ring-default) !important;
+  }
+  .phone-share {
+    border-top-color: #aca899;
+    background: var(--nos-face);
+    font-size: 11px;
+  }
+  .phone-share-rows {
+    padding: 2px 2px 2px 6px;
+    border: 1px solid var(--nos-field);
+    color: #000;
+    background: #fff;
+  }
+  .phone-share strong {
+    font-size: 11px;
+  }
+}

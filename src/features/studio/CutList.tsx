@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Trash2 } from "../../ui/icons";
 import { Tooltip } from "../../ui/Primitives";
 import { Windowed } from "../../ui/Windowed";
 import { useLang } from "../../i18n";

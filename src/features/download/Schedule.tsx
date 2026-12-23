@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Clock3 } from "lucide-react";
+import { Clock3 } from "../../ui/icons";
 import { formatDateTime } from "../../i18n";
 import { useWords } from "../../i18n/words";
 import { DateField } from "../../ui/DateField";

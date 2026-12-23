@@ -1,0 +1,15 @@
+/* The Nostalgia theme: a music app of the early 2000s. Loaded after the components' own styles;
+   every rule sits under [data-theme="nostalgia"], so no other theme changes. */
+@import "./base.css";
+@import "./ambience.css";
+@import "./shell.css";
+@import "./controls.css";
+@import "./windows.css";
+@import "./tray.css";
+@import "./phone.css";
+@import "./download.css";
+@import "./queue.css";
+@import "./library.css";
+@import "./player.css";
+@import "./settings.css";
+@import "./studio.css";
