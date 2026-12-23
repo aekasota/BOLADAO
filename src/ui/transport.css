@@ -1,0 +1,357 @@
+/* The Boladão player. Every rule goes through the player's own classes (.transport-*), so the
+   generic button, video and small rules of the screens around it (Oficina, phone) never reach
+   it: the player looks the same everywhere. */
+.transport {
+  --hit: 32px;
+  --knob: 14px;
+  --rail: 6px;
+  --space: 5px;
+  --slider-ring: var(--surface-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  overflow: hidden;
+  container-type: inline-size;
+}
+.transport:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+/* Picture: a stable 16:9 frame, whole picture inside, on the media backdrop of the theme */
+.transport .transport-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-height: 220px;
+  object-fit: contain;
+  background: var(--media-bg);
+  border-radius: 0;
+  cursor: pointer;
+}
+.transport .transport-video:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.transport .transport-video[data-sound="true"] {
+  display: none !important;
+}
+
+/* Audio: cover, title and source */
+.transport .transport-art {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 0;
+  min-width: 0;
+}
+.transport .transport-cover {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.transport svg.transport-cover {
+  padding: 10px;
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.transport .transport-heading {
+  min-width: 0;
+}
+.transport .transport-title,
+.transport .transport-detail {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.6;
+}
+.transport .transport-title {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-strong);
+}
+.transport .transport-detail {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-body);
+}
+
+/* Bar */
+.transport .transport-bar {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 9px 9px;
+}
+.transport .transport-bar > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space);
+}
+.transport .transport-bar .transport-time {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 18px;
+}
+.transport .transport-clock {
+  flex: none;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.transport .transport-clock-end {
+  text-align: right;
+}
+
+/* Buttons: round, same size in every state; hover, pressed and open change only the tint */
+.transport .transport-bar .transport-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-action);
+  font-stretch: var(--stretch-normal);
+  line-height: 1;
+  opacity: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.transport .transport-bar .transport-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.transport .transport-bar .transport-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.transport .transport-bar .transport-btn:is([aria-expanded="true"], [aria-pressed="true"]):not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent-text);
+}
+.transport .transport-bar .transport-btn:active:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.transport .transport-bar .transport-play:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.transport .transport-bar .transport-play:hover:not(:disabled),
+.transport .transport-bar .transport-play:active:not(:disabled) {
+  background: var(--accent-hover);
+}
+.transport .transport-bar .transport-rate {
+  width: 52px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.transport .transport-bar .transport-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.transport .transport-bar .transport-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.transport .transport-spin {
+  animation: transport-spin 0.9s linear infinite;
+}
+@keyframes transport-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Seek and volume: same drawing as the app's Slider (6 px rail, --track, accent, light knob) */
+.transport .transport-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.transport .transport-wave {
+  position: absolute;
+  inset: 0;
+  mask-size: 100% 100%;
+  background: var(--text-2);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.transport .transport-bar .transport-range {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: var(--hit);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.transport .transport-range::-webkit-slider-runnable-track {
+  height: var(--rail);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--accent) var(--progress, 0%), var(--track) var(--progress, 0%));
+}
+.transport .transport-range::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: var(--knob);
+  height: var(--knob);
+  margin-top: calc((var(--rail) - var(--knob)) / 2);
+  border: 2px solid var(--slider-ring);
+  border-radius: 50%;
+  background: var(--text);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.transport .transport-range::-moz-range-track {
+  height: var(--rail);
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+.transport .transport-range::-moz-range-progress {
+  height: var(--rail);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+.transport .transport-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--knob);
+  height: var(--knob);
+  border: 2px solid var(--slider-ring);
+  border-radius: 50%;
+  background: var(--text);
+}
+.transport .transport-bar .transport-range:disabled {
+  cursor: default;
+}
+.transport .transport-range:disabled::-webkit-slider-runnable-track {
+  opacity: 0.6;
+}
+.transport .transport-range:disabled::-webkit-slider-thumb {
+  background: var(--text-3);
+}
+.transport .transport-range:disabled::-moz-range-track {
+  opacity: 0.6;
+}
+.transport .transport-range:disabled::-moz-range-thumb {
+  background: var(--text-3);
+}
+.transport .transport-bar .transport-range:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.transport .transport-bar .transport-extra .transport-volume {
+  flex: 1 1 64px;
+  width: 76px;
+  max-width: 140px;
+}
+
+.transport .transport-alert {
+  display: block;
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+/* Expanded: the window belongs to the picture; the bar keeps the surface of the theme */
+.transport.is-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  border: 0;
+  border-radius: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: var(--media-bg);
+}
+.transport.is-expanded > .transport-video {
+  height: 100% !important;
+  max-height: 100% !important;
+  aspect-ratio: auto;
+  border-radius: 0 !important;
+}
+.transport.is-expanded .transport-bar {
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+/* Touch: 44 px targets everywhere on the phone */
+.exchange .transport {
+  --hit: 44px;
+  --space: 8px;
+  --knob: 18px;
+}
+@media (pointer: coarse) {
+  .transport {
+    --hit: 44px;
+    --space: 8px;
+    --knob: 18px;
+  }
+}
+.exchange .transport .transport-bar .transport-btn svg {
+  width: 19px;
+  height: 19px;
+}
+@media (pointer: coarse) {
+  .transport .transport-bar .transport-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+
+/* Narrow desktop panels only: a touch target never shrinks below 44 px */
+@media (pointer: fine) {
+  @container (max-width: 225px) {
+    .transport-bar {
+      --hit: 28px;
+      --space: 2px;
+      padding-inline: 4px;
+    }
+  }
+}
+
+[data-reduce-motion="true"] .transport .transport-bar .transport-btn {
+  transition: none;
+}
+[data-reduce-motion="true"] .transport .transport-spin {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .transport .transport-bar .transport-btn {
+    transition: none;
+  }
+  .transport .transport-spin {
+    animation: none;
+  }
+}

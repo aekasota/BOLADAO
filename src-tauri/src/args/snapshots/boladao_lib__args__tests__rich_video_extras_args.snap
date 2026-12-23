@@ -1,5 +1,6 @@
 ---
 source: src/args/mod.rs
+assertion_line: 1084
 expression: args
 ---
 - "--ignore-config"
@@ -17,6 +18,7 @@ expression: args
 - "postprocess:BOLADAO_PP %(progress)j"
 - "--print"
 - "after_move:BOLADAO_FILE %(filepath)j"
+- "--no-plugin-dirs"
 - "--ffmpeg-location"
 - "C:\\App\\bin\\ffmpeg"
 - "--js-runtimes"
@@ -30,7 +32,7 @@ expression: args
 - "--paths"
 - "temp:D:\\Videos\\.boladao-tmp"
 - "--output"
-- "%(extractor_key|Web)s\\%(channel,uploader,creator,artist|Canal)s\\%(playlist_index|01)02d - %(title| Sem título)s.%(ext)s"
+- "%(extractor_key|Web)s\\%(channel,uploader,creator,artist|Canal)s\\%(playlist_index|01)02d - %(title|Sem título)s.%(ext)s"
 - "--output"
 - "chapter:%(extractor_key|Web)s\\%(channel,uploader,creator,artist|Canal)s\\%(playlist_index|01)02d - %(section_number)02d - %(section_title)s.%(ext)s"
 - "--windows-filenames"
@@ -75,7 +77,6 @@ expression: args
 - "sponsor,selfpromo"
 - "--download-sections"
 - "*12.50-95.00"
-- "--force-keyframes-at-cuts"
 - "--split-chapters"
 - "--live-from-start"
 - "--"

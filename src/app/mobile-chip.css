@@ -1,0 +1,224 @@
+/* Header row shared with the bell menu (NotificationChip). */
+.phone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Network address picker (Phones panel, empty state; the strip uses an icon). */
+.phone-address {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.phone-address span,
+.phone-address-menu span {
+  flex: 1;
+  text-align: left;
+  font-size: 12.5px;
+}
+.phone-address svg,
+.phone-address-menu svg:first-child {
+  color: var(--text-2);
+}
+.phone-address:hover,
+.phone-address[data-state="open"] {
+  border-color: var(--text-3);
+}
+.phone-address[data-state="open"] svg:last-child {
+  transform: rotate(180deg);
+}
+.phone-address-menu {
+  z-index: 90;
+  width: max(var(--radix-popover-trigger-width), 180px);
+  max-height: min(220px, var(--radix-popover-content-available-height));
+  padding: 4px;
+  overflow-y: auto;
+}
+.phone-address-menu [aria-selected="true"] svg,
+.phone-address[data-state="open"] svg {
+  color: var(--accent-text);
+}
+.phone-address-menu [role="option"]:focus-visible {
+  background: var(--surface-2);
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+/* The connected phones by name (PhoneMenu): "Send to phone" with two or more. Above the
+   Workshop dialog (2001) and its drop layer (2010), where the Workshop offers to send. */
+.phone-pick-menu {
+  z-index: 2100;
+  /* As wide as the longest name with its tag, from the trigger's width; a very long name ends in "…". */
+  width: max-content;
+  min-width: max(var(--radix-popover-trigger-width), 208px);
+  max-width: min(320px, var(--radix-popover-content-available-width));
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.phone-pick-row svg:first-child {
+  flex: none;
+  color: var(--text-2);
+}
+.phone-pick-row[data-selected="true"] svg:first-child {
+  color: var(--accent-text);
+}
+.phone-pick-row .lang-pop-check,
+.phone-pick-row .lang-tag {
+  flex: none;
+}
+.phone-pick-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-pick-row:focus-visible {
+  background: var(--surface-2);
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+/* The trigger is as wide as the longest name, up to a limit; a longer one ends in "…". */
+.phone-pick-trigger .ui-stable {
+  grid-template-columns: minmax(0, auto);
+  max-width: 168px;
+}
+.phone-pick-trigger .ui-stable > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-pick-chevron {
+  flex: none;
+  transition: transform var(--dur-small) var(--ease-out);
+}
+[data-state="open"] > .phone-pick-chevron {
+  transform: rotate(180deg);
+}
+[data-reduce-motion="true"] .phone-pick-chevron {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-pick-chevron {
+    transition: none;
+  }
+}
+/* Command palette → "Celulares" with two or more phones and none picked: the palette's own rows,
+   with roving focus instead of the search field's active row (same tint and frame). */
+.tools .phone-tool:focus-visible {
+  outline: none;
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+.tools .phone-tool:focus-visible svg {
+  color: var(--accent-text);
+}
+.tools .phone-tool .lang-tag {
+  flex: none;
+  padding: 0 6px;
+  font-weight: var(--fw-action);
+  line-height: normal;
+}
+
+/* Workshop → "Selected files" with two or more phones: which one receives them. */
+.phone-pick-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+/* "Download to: Computer | Phone" in Download. */
+.phone-destination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.phone-destination [role="alert"] {
+  color: var(--warn);
+}
+
+/* Queue → Transfers: the live cards of the connected phone. */
+.queue-transfers {
+  padding: 10px 14px;
+  font-size: var(--fs-md);
+}
+.queue-transfers summary {
+  cursor: pointer;
+  font-weight: var(--fw-strong);
+}
+
+/* Settings → Phone: two groups, "Downloads asked from the phone" and "Received files". Each opens
+   with a divider and its title; the blocks inside keep their own dividers, except right under the title. */
+.phone-settings-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.phone-settings-title {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: 20px;
+  font-weight: var(--fw-title);
+}
+.phone-settings-group > .ui-seg {
+  justify-self: start;
+  max-width: 100%;
+}
+.phone-settings-group > .received-block {
+  margin-top: 6px;
+}
+.phone-settings-title + .received-block {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.phone-settings-hint {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+/* Settings → Received files → Destination folder (ReceiveSettings). */
+.receive-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.receive-settings > strong {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-strong);
+}
+.receive-settings small {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+.receive-settings .receive-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warn);
+}
+.receive-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}

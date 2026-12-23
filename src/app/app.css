@@ -1,0 +1,847 @@
+/* Window shell, moved from tokens.css so the phone page no longer ships it: header notch,
+   brand pill, window controls, status-bar chips and their popovers, resize edges. It stays
+   first in this file, so the narrow-window rules below still override it. */
+
+/* Top Architectural Notch Header + Brand Cutout Pill */
+.notch-header-shell {
+  position: relative;
+  height: 50px;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  z-index: 25;
+  flex-shrink: 0;
+}
+
+.notch-top-rim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--line);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.notch-dock {
+  position: relative;
+  z-index: 3;
+  height: 42px;
+  padding: 5px 6px 5px;
+  background: var(--surface-1);
+  border-radius: 0 0 16px 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* Continuous 1px border below the 14px concave shoulder fillets */
+.notch-dock::after {
+  content: "";
+  position: absolute;
+  top: 17px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0 0 16px 16px;
+  pointer-events: none;
+}
+
+.notch-ear {
+  position: absolute;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  display: block;
+}
+
+.notch-ear-left {
+  left: -13px;
+}
+
+.notch-ear-right {
+  right: -13px;
+}
+
+.notch-tab-btn {
+  position: relative;
+  height: 31px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  /* No gap: the count brings its own space and only while it is there (.tab-count). */
+  gap: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.02em;
+  z-index: 1;
+  transition: color var(--dur-micro) var(--ease-out);
+}
+
+.notch-tab-btn[data-active="false"]:hover {
+  color: var(--text) !important;
+}
+
+/* Left Brand Pill with true geometric cutout ("furo") revealing live WebGL2 shader */
+.brand-corner-pill {
+  position: absolute;
+  top: 9px;
+  left: 14px;
+  height: 32px;
+  padding: 0 11px 0 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+  overflow: hidden;
+}
+
+.brand-pill-bg-mask {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-1);
+  pointer-events: none;
+  z-index: -1;
+  -webkit-mask-image:
+    linear-gradient(#000, #000),
+    linear-gradient(#000, #000);
+  mask-image:
+    linear-gradient(#000, #000),
+    linear-gradient(#000, #000);
+  -webkit-mask-size: 100% 100%, 24px 16px;
+  mask-size: 100% 100%, 24px 16px;
+  -webkit-mask-position: 0 0, 6px 7px;
+  mask-position: 0 0, 6px 7px;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.brand-hole-badge {
+  width: 24px;
+  height: 16px;
+  border: 2px solid var(--text);
+  border-radius: 4px;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.window-controls-pill {
+  position: absolute;
+  top: 9px;
+  right: 14px;
+  height: 32px;
+  padding: 0 3px;
+  border-radius: 10px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  z-index: 3;
+}
+
+.win-ctrl-btn {
+  width: 28px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.win-ctrl-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.win-ctrl-close:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Update notice: a chip in the status bar with its details in a popover */
+.update-chip {
+  height: 22px;
+  padding: 0 9px 0 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent-text);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-action);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.update-chip-dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.update-chip-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  animation: update-ping 1.6s var(--ease-out) 2;
+}
+
+@keyframes update-ping {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+[data-reduce-motion="true"] .update-chip-dot::after {
+  animation: none;
+}
+
+.update-pop {
+  width: 300px;
+  padding: 14px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.update-pop-title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-strong);
+}
+
+.update-pop-text {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.update-pop-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* Status-bar chips: the language, and bandwidth + disk. Their details open in a popover */
+.status-chip {
+  height: 22px;
+  padding: 0 9px 0 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-action);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+
+.status-chip:hover,
+.status-chip[data-state="open"] {
+  border-color: var(--text-3);
+}
+
+.status-chip-icon {
+  position: relative;
+  width: 30px;
+  padding: 0;
+}
+
+/* Game Mode is holding the downloads back: the chip takes the accent, like the active tab */
+.status-chip[data-accent="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* A bandwidth limit is on */
+.status-chip-mark {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  outline: 1.5px solid var(--surface-2);
+}
+
+.lang-pop {
+  width: 260px;
+  padding: 8px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lang-pop-title {
+  padding: 4px 8px 6px;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-strong);
+}
+
+.lang-pop-row {
+  width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.lang-pop-row:hover {
+  background: var(--surface-2);
+}
+
+.lang-pop-code {
+  width: 22px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.lang-pop-check {
+  color: var(--accent-text);
+  opacity: 0;
+}
+
+.lang-pop-row[data-selected="true"] .lang-pop-check {
+  opacity: 1;
+}
+
+.lang-pop-row[data-selected="true"] .lang-pop-code {
+  color: var(--accent-text);
+}
+
+.lang-tag {
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-action);
+  letter-spacing: 0.02em;
+}
+
+.lang-pop-foot {
+  margin-top: 4px;
+  padding: 10px 8px 4px;
+  border-top: 1px solid var(--line);
+}
+
+.res-pop {
+  width: 310px;
+  padding: 14px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.res-pop-title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-strong);
+}
+
+.res-pop-game {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-action);
+  color: var(--accent-text);
+}
+
+.res-pop-disk {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.res-pop-disk-value {
+  margin-left: auto;
+  color: var(--text);
+  font-weight: var(--fw-action);
+}
+
+/* macOS: the native window buttons sit at the top left, so the brand moves past them */
+.notch-header-shell[data-platform="macos"] .brand-corner-pill {
+  left: 84px;
+}
+
+/* Linux: invisible borders that resize the frameless window (see ResizeEdges) */
+.resize-edge {
+  position: fixed;
+  z-index: 100;
+}
+.resize-n,
+.resize-s {
+  left: 10px;
+  right: 10px;
+  height: 5px;
+  cursor: ns-resize;
+}
+.resize-n {
+  top: 0;
+}
+.resize-s {
+  bottom: 0;
+}
+.resize-e,
+.resize-w {
+  top: 10px;
+  bottom: 10px;
+  width: 5px;
+  cursor: ew-resize;
+}
+.resize-e {
+  right: 0;
+}
+.resize-w {
+  left: 0;
+}
+.resize-ne,
+.resize-nw,
+.resize-se,
+.resize-sw {
+  width: 10px;
+  height: 10px;
+}
+.resize-ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+.resize-nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+.resize-se {
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
+}
+.resize-sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+/* App shell: brand, tab counter, clipboard pill and the loading state of lazy screens. */
+
+.brand-word {
+  font-size: var(--fs-base);
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+
+/* Queue count on the Fila tab (TabCount.tsx), in the tab's own type: same face, weight and size
+   as the label, tabular digits. At zero it has no width, so the tab is as wide as the others;
+   with work it grows in, and the notch slides with it. The width is a definite length (digits ×
+   1ch, tabular), so it transitions in every WebView; one digit is a circle. The number only ever
+   changes width when the count changes, never on hover, press or selection.
+   Coming in, the tab makes room first and the badge fades and scales in at its final place, one
+   gap after the label; going out, the badge fades first and then the room closes. Nothing clips
+   it on the way: while it is visible it only reaches into the tab's own right padding. */
+.tab-count {
+  --tab-count-h: 18px;
+  --tab-count-w: max(var(--tab-count-h), calc(var(--n, 1) * 1ch + 8px));
+  /* Optical: centered on the caps of the label, not on its line box (which keeps room below). */
+  position: relative;
+  top: -1px;
+  flex: none;
+  width: 0;
+  height: var(--tab-count-h);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  transition: width var(--dur-small) var(--ease-out) 40ms;
+}
+.tab-count[data-on] {
+  width: calc(var(--tab-count-gap, 6px) + var(--tab-count-w));
+  transition: width var(--dur-small) var(--ease-out);
+}
+.tab-count-pill {
+  flex: none;
+  width: var(--tab-count-w);
+  height: var(--tab-count-h);
+  margin-left: var(--tab-count-gap, 6px);
+  border-radius: var(--radius-pill);
+  display: grid;
+  /* One cell the size of the badge: a wider number on its way out (99+ → 5) must not widen
+     the cell, or the new one would sit off center. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+  background: var(--tab-count-bg);
+  color: var(--tab-count-fg);
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    width var(--dur-small) var(--ease-out),
+    opacity var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.tab-count[data-on] .tab-count-pill {
+  opacity: 1;
+  transform: none;
+  transition:
+    width var(--dur-small) var(--ease-out),
+    opacity 160ms var(--ease-out) 50ms,
+    transform 160ms var(--ease-out) 50ms,
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.tab-count[data-selected] .tab-count-pill {
+  background: var(--tab-count-sel-bg);
+  color: var(--tab-count-sel-fg);
+}
+/* Old and new number share one cell and roll together, one line apart, so they never overlap:
+   the new one rises in from below, the old one leaves upward, both clipped by the badge. */
+.tab-count-digit {
+  grid-area: 1 / 1;
+  position: relative;
+  top: -0.5px;
+  line-height: 1;
+}
+.tab-count-digit[data-roll] {
+  animation: tab-count-in 180ms var(--ease-out);
+}
+.tab-count-digit[data-out] {
+  animation: tab-count-out 180ms var(--ease-out) forwards;
+}
+@keyframes tab-count-in {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+@keyframes tab-count-out {
+  to {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+/* Reduced motion (app setting or system): every state is instant. The :is() carries the
+   specificity of its strongest selector, so it outranks the [data-on] transitions above. */
+[data-reduce-motion="true"] :is(.tab-count, .tab-count-pill, .tab-count-digit, .tab-count[data-on] .tab-count-pill) {
+  transition: none;
+  animation: none;
+}
+[data-reduce-motion="true"] .tab-count-digit[data-out] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.tab-count, .tab-count-pill, .tab-count-digit, .tab-count[data-on] .tab-count-pill) {
+    transition: none;
+    animation: none;
+  }
+  .tab-count-digit[data-out] {
+    display: none;
+  }
+}
+/* Colors of the count, per theme. The number is the theme's white (--text, or --on-accent in
+   Papel) where it holds 4.5:1; on Ácido's lime and Breu's cream it is the dark --on-accent.
+   On the selected tab the badge turns dark so it still reads against the accent pill. */
+:root,
+[data-theme="sangue"] {
+  --tab-count-bg: color-mix(in srgb, var(--accent) 85%, var(--bg));
+  --tab-count-fg: var(--text);
+  --tab-count-sel-bg: var(--on-accent);
+  --tab-count-sel-fg: var(--text);
+}
+[data-theme="cobalto"] {
+  --tab-count-bg: color-mix(in srgb, var(--accent) 80%, var(--bg));
+  --tab-count-fg: var(--text);
+  --tab-count-sel-bg: var(--on-accent);
+  --tab-count-sel-fg: var(--text);
+}
+[data-theme="papel"] {
+  --tab-count-bg: var(--accent);
+  --tab-count-fg: var(--on-accent);
+  --tab-count-sel-bg: var(--text);
+  --tab-count-sel-fg: var(--on-accent);
+}
+[data-theme="acido"],
+[data-theme="breu"] {
+  --tab-count-bg: var(--accent);
+  --tab-count-fg: var(--on-accent);
+  --tab-count-sel-bg: var(--on-accent);
+  --tab-count-sel-fg: var(--text);
+}
+/* WebKit before 16.2 (macOS 12), like --track in tokens.css. */
+@supports not (color: color-mix(in srgb, red, red)) {
+  :root,
+  [data-theme] {
+    --tab-count-bg: var(--accent);
+  }
+}
+
+.clip-pill-wrap {
+  position: absolute;
+  top: 54px;
+  right: 24px;
+  z-index: 40;
+}
+.clip-pill {
+  padding: 6px 10px 6px 12px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-color: var(--accent);
+}
+.clip-pill-main,
+.clip-pill-close {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+}
+.clip-pill-main {
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-action);
+}
+.clip-pill-close {
+  display: grid;
+  place-items: center;
+  width: var(--icon-btn-row);
+  height: var(--icon-btn-row);
+  border-radius: var(--menu-row-r);
+  color: var(--text-3);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.clip-pill-close:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.clip-pill-main:focus-visible,
+.clip-pill-close:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Status bar (32 px): speed and sparkline, the queue summary, then the chips. Only the summary
+   gives way when the window is narrow (125–150% scale at the minimum size). */
+.status-bar {
+  position: relative;
+  z-index: 20;
+  height: 32px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--surface-1);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+}
+.status-left,
+.status-right,
+.status-chips {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.status-left {
+  gap: 10px;
+}
+.status-right {
+  gap: 12px;
+}
+.status-chips {
+  gap: 6px;
+}
+.status-speed {
+  min-width: 74px;
+  font-weight: var(--fw-strong);
+}
+.status-spark {
+  flex: none;
+}
+.status-spark[data-idle] path {
+  stroke: var(--line);
+}
+.status-center {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.status-sep {
+  flex: none;
+  width: 1px;
+  height: 12px;
+  background: var(--line);
+}
+.status-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  border-radius: 4px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: color var(--dur-micro) var(--ease-out);
+}
+.status-author > span:first-child {
+  color: var(--accent-text);
+  font-weight: var(--fw-strong);
+}
+.status-author:hover {
+  color: var(--text-2);
+}
+
+/* Banda e disco popover: profiles in a 2 × 2 grid, then the custom limit. */
+.res-pop-profiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.res-pop-limit {
+  display: grid;
+  gap: 8px;
+  transition: opacity var(--dur-micro) var(--ease-out);
+}
+.res-pop-limit > span {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.res-pop-limit[data-inactive] {
+  opacity: 0.45;
+}
+.res-pop-limit[data-inactive]:hover,
+.res-pop-limit[data-inactive]:focus-within {
+  opacity: 1;
+}
+
+/* Narrow window or zoom: the brand keeps only its hole, the tabs
+   tighten, and the status bar drops its decorations before anything collides. */
+@media (max-width: 860px) {
+  .brand-word {
+    display: none;
+  }
+  .brand-corner-pill {
+    padding-right: 6px;
+  }
+  .notch-tab-btn {
+    padding-inline: 10px;
+  }
+  .status-spark,
+  .status-sep,
+  .status-author {
+    display: none;
+  }
+}
+/* Below 700 px the tabs center in the space between the brand and the window controls, not on
+   the window, so ES and EN labels never run under the controls. */
+@media (max-width: 700px) {
+  .notch-header-shell {
+    padding: 0 118px 0 62px;
+  }
+  .notch-header-shell[data-platform="macos"] {
+    padding: 0 14px 0 130px;
+  }
+  .notch-tab-btn {
+    --tab-count-gap: 5px;
+    padding-inline: 8px;
+    font-size: var(--fs-xs);
+  }
+}
+@media (max-width: 600px) {
+  .notch-tab-btn {
+    padding-inline: 6px;
+    font-stretch: var(--stretch-title);
+    letter-spacing: 0;
+  }
+}
+
+.screen-loading {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 18px 24px;
+  display: grid;
+  gap: 12px;
+  position: relative;
+  z-index: 2;
+}
+.screen-loading .op-skeleton {
+  height: 48px;
+  border-radius: var(--radius-panel);
+}
+.screen-loading .op-skeleton + .op-skeleton {
+  height: 160px;
+}
+
+/* CommitNumber: a NumberField that saves on blur fills its cell. */
+.commit-number {
+  display: block;
+  min-width: 0;
+}

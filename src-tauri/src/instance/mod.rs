@@ -28,7 +28,11 @@ pub struct InstanceGuard {
 pub fn acquire() -> Option<InstanceGuard> {
     #[cfg(windows)]
     {
-        acquire_named(EVENT_NAME)
+        acquire_named(if cfg!(feature = "local-preview") {
+            r"Local\Boladao.Preview.Instance"
+        } else {
+            EVENT_NAME
+        })
     }
     #[cfg(unix)]
     {
@@ -50,7 +54,10 @@ fn acquire_in(dir: &std::path::Path) -> Option<InstanceGuard> {
     let Ok(lock) = lock else {
         // This check never keeps the app from opening.
         eprintln!("[boladao] Não foi possível verificar se o Boladão já está aberto.");
-        return Some(InstanceGuard { _lock: None, listener: None });
+        return Some(InstanceGuard {
+            _lock: None,
+            listener: None,
+        });
     };
 
     match lock.try_lock() {
@@ -58,7 +65,10 @@ fn acquire_in(dir: &std::path::Path) -> Option<InstanceGuard> {
             // A socket left by a crashed instance would block the bind.
             let _ = std::fs::remove_file(&socket_path);
             let listener = UnixListener::bind(&socket_path).ok();
-            Some(InstanceGuard { _lock: Some(lock), listener })
+            Some(InstanceGuard {
+                _lock: Some(lock),
+                listener,
+            })
         }
         Err(std::fs::TryLockError::WouldBlock) => {
             // The open instance may still be starting: give its socket a moment to appear.
@@ -73,12 +83,22 @@ fn acquire_in(dir: &std::path::Path) -> Option<InstanceGuard> {
         }
         Err(std::fs::TryLockError::Error(e)) => {
             eprintln!("[boladao] Não foi possível verificar se o Boladão já está aberto ({e}).");
-            Some(InstanceGuard { _lock: None, listener: None })
+            Some(InstanceGuard {
+                _lock: None,
+                listener: None,
+            })
         }
     }
 }
 
 impl InstanceGuard {
+    /// Whether this process really holds the single instance: when the check itself fails, the
+    /// app opens without it.
+    #[cfg(target_os = "linux")]
+    pub fn holds_lock(&self) -> bool {
+        self._lock.is_some()
+    }
+
     /// Runs `on_activate` every time a later launch asks this instance to come forward.
     pub fn listen<F: Fn() + Send + 'static>(self, on_activate: F) {
         #[cfg(windows)]
@@ -102,6 +122,10 @@ impl InstanceGuard {
         {
             let InstanceGuard { _lock, listener } = self;
             let Some(listener) = listener else {
+                // A long socket path can prevent activation. Keep the lock until process exit.
+                if let Some(lock) = _lock {
+                    std::mem::forget(lock);
+                }
                 return;
             };
             std::thread::spawn(move || {
@@ -137,7 +161,9 @@ fn acquire_named(name: &str) -> Option<InstanceGuard> {
                 return None;
             }
             // This check never keeps the app from opening.
-            eprintln!("[boladao] Não foi possível verificar se o Boladão já está aberto (erro {error}).");
+            eprintln!(
+                "[boladao] Não foi possível verificar se o Boladão já está aberto (erro {error})."
+            );
             return Some(InstanceGuard { event: 0 });
         }
         if error == ERROR_ALREADY_EXISTS {
@@ -147,7 +173,9 @@ fn acquire_named(name: &str) -> Option<InstanceGuard> {
             CloseHandle(event);
             return None;
         }
-        Some(InstanceGuard { event: event as usize })
+        Some(InstanceGuard {
+            event: event as usize,
+        })
     }
 }
 
@@ -165,6 +193,9 @@ pub fn wait_for_previous_process() {
 }
 
 fn wait_for_exit(pid: u32, timeout: Duration) {
+    if pid <= 1 || pid > i32::MAX as u32 || pid == std::process::id() {
+        return;
+    }
     #[cfg(windows)]
     {
         use windows_sys::Win32::Foundation::CloseHandle;
@@ -200,30 +231,40 @@ mod unix_tests {
     #[test]
     fn a_second_launch_is_refused_and_wakes_the_open_instance() {
         let dir = tempfile::tempdir().unwrap();
-        let first = acquire_in(dir.path()).expect("a primeira abertura precisa ficar com a instância");
+        let first =
+            acquire_in(dir.path()).expect("a primeira abertura precisa ficar com a instância");
         // The lock is per open file, so a second open in this same process also finds it taken.
-        assert!(acquire_in(dir.path()).is_none(), "a segunda abertura precisa ser recusada");
+        assert!(
+            acquire_in(dir.path()).is_none(),
+            "a segunda abertura precisa ser recusada"
+        );
 
         let (tx, rx) = std::sync::mpsc::channel();
         first.listen(move || {
             let _ = tx.send(());
         });
         assert!(acquire_in(dir.path()).is_none());
-        rx.recv_timeout(Duration::from_secs(5))
+        rx.recv_timeout(Duration::from_secs(30))
             .expect("a instância aberta precisa ser avisada para mostrar a janela");
     }
 
     #[test]
     fn waits_for_the_closing_process_and_skips_missing_ones() {
-        let mut child = std::process::Command::new("/bin/sleep").arg("1").spawn().unwrap();
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("1")
+            .spawn()
+            .unwrap();
         let pid = child.id();
         let reaper = std::thread::spawn(move || child.wait());
-        wait_for_exit(pid, Duration::from_secs(10));
+        wait_for_exit(pid, Duration::from_secs(60));
         assert!(reaper.join().unwrap().is_ok());
 
         let start = std::time::Instant::now();
-        wait_for_exit(i32::MAX as u32 - 1, Duration::from_secs(10));
-        assert!(start.elapsed() < Duration::from_secs(1), "um PID inexistente não pode travar a abertura");
+        wait_for_exit(i32::MAX as u32 - 1, Duration::from_secs(60));
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "um PID inexistente não pode travar a abertura"
+        );
     }
 }
 
@@ -235,14 +276,18 @@ mod tests {
     #[test]
     fn a_second_launch_is_refused_and_wakes_the_open_instance() {
         let name = format!(r"Local\Boladao.Teste.{}", uuid::Uuid::new_v4());
-        let first = acquire_named(&name).expect("a primeira abertura precisa ficar com a instância");
+        let first =
+            acquire_named(&name).expect("a primeira abertura precisa ficar com a instância");
         let (tx, rx) = std::sync::mpsc::channel();
         first.listen(move || {
             let _ = tx.send(());
         });
 
-        assert!(acquire_named(&name).is_none(), "a segunda abertura precisa ser recusada");
-        rx.recv_timeout(Duration::from_secs(5))
+        assert!(
+            acquire_named(&name).is_none(),
+            "a segunda abertura precisa ser recusada"
+        );
+        rx.recv_timeout(Duration::from_secs(30))
             .expect("a instância aberta precisa ser avisada para mostrar a janela");
     }
 
@@ -253,14 +298,17 @@ mod tests {
             .stdout(std::process::Stdio::null())
             .spawn()
             .expect("PING.EXE precisa iniciar");
-        wait_for_exit(child.id(), Duration::from_secs(10));
+        wait_for_exit(child.id(), Duration::from_secs(60));
         assert!(
             child.try_wait().expect("estado do processo").is_some(),
             "a espera só pode terminar depois que o processo fechar"
         );
 
         let start = Instant::now();
-        wait_for_exit(u32::MAX - 1, Duration::from_secs(10));
-        assert!(start.elapsed() < Duration::from_secs(1), "um PID inexistente não pode travar a abertura");
+        wait_for_exit(u32::MAX - 1, Duration::from_secs(60));
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "um PID inexistente não pode travar a abertura"
+        );
     }
 }

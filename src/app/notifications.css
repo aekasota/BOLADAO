@@ -1,0 +1,159 @@
+.notice-pop {
+  width: min(322px, calc(100vw - 20px));
+  max-height: min(366px, var(--radix-popover-content-available-height));
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-body);
+  z-index: 80;
+  overflow: hidden;
+}
+/* Same header as the other status-bar popovers (Idioma, Banda e disco, Atualização): a 13/700
+   title, then 28 px icon buttons. Rows use the 6 px menu radius and 24 px row actions. */
+.notice-pop .phone-row {
+  min-height: 48px;
+  padding: 0 10px 0 14px;
+}
+.notice-pop strong {
+  font-size: var(--fs-body);
+  line-height: var(--lh-strong);
+  font-weight: var(--fw-strong);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notice-pop strong span {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.notice-pop button {
+  background: none;
+  color: var(--text-2);
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  border-radius: 6px;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.notice-actions button {
+  display: grid;
+  place-items: center;
+  width: var(--icon-btn);
+  height: var(--icon-btn);
+  flex: none;
+}
+.notice-item .notice-actions button {
+  width: var(--icon-btn-row);
+  height: var(--icon-btn-row);
+}
+.notice-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.notice-actions button:not(:disabled):hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+/* Inside a hovered row the surface is already --surface-2: the button steps to the panel tone. */
+.notice-item .notice-actions button:not(:disabled):hover {
+  background: var(--surface-1);
+}
+.notice-list {
+  overflow-y: auto;
+  padding: 3px 6px 6px;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+}
+.notice-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 49px;
+  border-radius: var(--menu-row-r);
+  padding: 0 6px 0 8px;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.notice-item:hover,
+.notice-item:focus-within {
+  background: var(--surface-2);
+}
+.notice-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  min-height: 48px;
+}
+.notice-main svg {
+  flex: none;
+}
+.notice-item[data-unread="true"] .notice-main svg {
+  color: var(--accent-text);
+}
+.notice-item[data-unread="true"] b {
+  color: var(--text);
+}
+.notice-main span {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.notice-main span > * {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.notice-main b {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-strong);
+}
+.notice-main small {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.notice-confirm,
+.notice-empty {
+  border-top: 1px solid var(--line);
+  padding: 13px 14px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.notice-confirm {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-block: 10px;
+}
+/* Text buttons: 24 px tall, no side padding, underline only on hover. */
+.notice-confirm button {
+  height: 24px;
+  color: var(--text);
+  font-weight: var(--fw-action);
+  text-underline-offset: 3px;
+}
+.notice-confirm button:hover {
+  text-decoration: underline;
+}
+.notice-confirm button:first-of-type {
+  color: var(--accent-text);
+  margin-left: auto;
+}

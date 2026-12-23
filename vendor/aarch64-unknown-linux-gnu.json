@@ -1,0 +1,26 @@
+{
+  "ytdlp": {
+    "name": "yt-dlp",
+    "version": "2026.12.12",
+    "asset": "yt-dlp_linux_aarch64.zip",
+    "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux_aarch64.zip",
+    "checksum_url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/SHA2-256SUMS",
+    "sha256": "e8d0d7891d24b558aa8d99bcd159b0bc9673c07c85c3fb3ba492df8ebae08d16"
+  },
+  "deno": {
+    "name": "deno",
+    "version": "2.9.8",
+    "asset": "deno-aarch64-unknown-linux-gnu.zip",
+    "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip",
+    "checksum_url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip.sha256sum",
+    "sha256": "d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905"
+  },
+  "ffmpeg": {
+    "name": "ffmpeg",
+    "version": "9.0.2",
+    "asset": "ffmpeg-n9.0.2-39-g7adfbe40dc-linuxarm64-gpl-shared-9.0.tar.xz",
+    "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linuxarm64-gpl-shared-9.0.tar.xz",
+    "checksum_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/checksums.sha256",
+    "sha256": "d0a01c8a3c2e31f8613b42c2f7190869e2b87bb3044748702ec4fef71c0bd1b9"
+  }
+}

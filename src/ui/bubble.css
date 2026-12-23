@@ -1,0 +1,70 @@
+/* Chat bubble. The sent bubble inverts the theme: --bubble-out-* in tokens.css. */
+.ui-bubble {
+  position: relative;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(296px, 100%);
+  padding: 7px 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-body);
+  line-height: var(--lh-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.ui-bubble[data-side="out"] {
+  border-color: var(--bubble-out-bg);
+  background: var(--bubble-out-bg);
+  color: var(--bubble-out-text);
+}
+
+.ui-bubble[data-side="in"][data-tail] {
+  border-bottom-left-radius: 4px;
+}
+
+.ui-bubble[data-side="out"][data-tail] {
+  border-bottom-right-radius: 4px;
+}
+
+.ui-bubble[data-failed] {
+  opacity: 0.6;
+}
+
+.ui-bubble-spacer,
+.ui-bubble-time {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ui-bubble-spacer {
+  display: inline-block;
+  margin-left: 8px;
+  visibility: hidden;
+  user-select: none;
+}
+
+.ui-bubble-time {
+  position: absolute;
+  right: 10px;
+  bottom: 7px;
+  color: var(--text-3);
+  user-select: none;
+}
+
+.ui-bubble[data-side="out"] .ui-bubble-time {
+  color: var(--bubble-out-meta);
+}
+
+/* Selection stays visible on the inverted bubble (in Breu the accent is the bubble's own color) */
+.ui-bubble[data-side="out"] ::selection {
+  background: var(--bubble-out-text);
+  color: var(--bubble-out-bg);
+}

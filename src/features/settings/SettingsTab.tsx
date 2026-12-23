@@ -1,10 +1,19 @@
+import {Maintenance} from "./Maintenance";
+import {ReceivedSection} from "./ReceivedSection";
+import { useWords } from "../../i18n/words";
+import {useChristmasAvailable} from "../../app/christmas";
+import {useReduceMotion} from "../../app/motion";
+import "./settings.css";
+import {Backup} from "../../app/Tools";
 import React, { useEffect, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
-  AlertTriangle,
+  AlertCircle,
   Cpu,
   FolderOpen,
   Gamepad2,
+  Plus,
+  X,
   Gauge,
   KeyRound,
   Palette,
@@ -27,6 +36,7 @@ import {
   bpsToLogSlider,
   formatDualBandwidth,
   logSliderToBps,
+  quoteArgs,
 } from "../../lib/format";
 import { useAppStore } from "../../stores/appStore";
 import { useLimiterStore } from "../../stores/limiterStore";
@@ -36,12 +46,30 @@ import {
   Chip,
   PathPreview,
   PlatformIcon,
+  NumberField,
   Segmented,
+  SelectableCard,
   Slider,
+  StableLabel,
   Toggle,
+  Tooltip,
 } from "../../ui/Primitives";
 import { formatDate, formatDecimal, useT } from "../../i18n";
 import { forPlatform } from "../../lib/platform";
+
+// Where the profile lives on each system (paths/mod.rs).
+const CONFIG_DIR = forPlatform({
+  windows: "%APPDATA%\\Boladao",
+  macos: "~/Library/Application Support/Boladao",
+  linux: "~/.config/boladao",
+});
+const LOCAL_DIR = forPlatform({
+  windows: "%LOCALAPPDATA%\\Boladao",
+  macos: "~/Library/Application Support/Boladao",
+  linux: "~/.local/share/boladao",
+});
+
+const HOST_NAMES: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok" };
 
 const ACCOUNT_PLATFORMS = [
   { id: "youtube", name: "YouTube / YouTube Music", slug: "youtube", color: "#FF0033" },
@@ -55,6 +83,14 @@ const ACCOUNT_PLATFORMS = [
 
 export const SettingsTab: React.FC = () => {
   const t = useT();
+  const w = useWords();
+  const reduceMotion = useReduceMotion();
+  // The switch exists only inside the date window, re-checked on focus and at the boundary.
+  const christmas = useChristmasAvailable();
+  const [updateBlocker, setUpdateBlocker] = useState<string | null>(null);
+  useEffect(() => {
+    void api.getUpdateBlocker().then(setUpdateBlocker).catch(() => setUpdateBlocker(null));
+  }, []);
   const settings = useSettingsStore((s) => s.settings);
   const presets = useSettingsStore((s) => s.presets);
   const updateSettings = useSettingsStore((s) => s.updateSettings);
@@ -62,6 +98,11 @@ export const SettingsTab: React.FC = () => {
   const refreshPresets = useSettingsStore((s) => s.refreshPresets);
 
   const activeSection = useAppStore((s) => s.settingsSection);
+  // Each section opens at its top, not at the scroll position of the previous one.
+  const box = React.useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.scrollTo({ top: 0 });
+  }, [activeSection]);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const binsStatus = useAppStore((s) => s.binsStatus);
   const setBinsStatus = useAppStore((s) => s.setBinsStatus);
@@ -91,12 +132,52 @@ export const SettingsTab: React.FC = () => {
 
   // Components & supported sites state
   const [diagOutput, setDiagOutput] = useState<string | null>(null);
+  const pendingDiagnostic = useAppStore((s) => s.pendingDiagnostic);
+  const [testing, setTesting] = useState(false);
+  const runDiagnostic = React.useCallback(async () => {
+    setTesting(true);
+    setDiagOutput(t.settings.components.running);
+    try {
+      setDiagOutput(await api.runYtdlpDiagnostic());
+    } catch {
+      setDiagOutput(t.settings.components.diagnosticError);
+    } finally {
+      setTesting(false);
+    }
+  }, [t]);
+  useEffect(() => {
+    if (!pendingDiagnostic || !useAppStore.getState().pendingDiagnostic) return;
+    useAppStore.setState({ pendingDiagnostic: false });
+    if (!testing) void runDiagnostic();
+  }, [pendingDiagnostic, runDiagnostic, testing]);
   const [updatingYtdlp, setUpdatingYtdlp] = useState(false);
   const [extractors, setExtractors] = useState<string[]>([]);
   const [extractorSearch, setExtractorSearch] = useState("");
-  const [extraArgsText, setExtraArgsText] = useState(
-    settings.global_extra_ytdlp_args.join(" ")
-  );
+  const [extraArgsText, setExtraArgsText] = useState(() => quoteArgs(settings.global_extra_ytdlp_args));
+  const [argsIssue, setArgsIssue] = useState("");
+  const [argsCount, setArgsCount] = useState(0);
+  // Immediate feedback while typing, from the same parser the queue uses.
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(() => {
+      api
+        .parseExtraArgs(extraArgsText)
+        .then((args) => {
+          if (!live) return;
+          setArgsIssue("");
+          setArgsCount(args.length);
+        })
+        .catch((e) => {
+          if (!live) return;
+          setArgsIssue(typeof e === "string" ? e : "");
+          setArgsCount(0);
+        });
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [extraArgsText]);
 
   // Live path previews for Audio and Video templates
   useEffect(() => {
@@ -150,6 +231,7 @@ export const SettingsTab: React.FC = () => {
 
   const navItems = [
     { id: "folders", label: t.settings.nav.folders, icon: FolderOpen },
+    { id: "received", label: t.phones.section, icon: ReceivedSection.icon },
     { id: "network", label: t.settings.nav.network, icon: Gauge },
     { id: "gamemode", label: t.settings.nav.gamemode, icon: Gamepad2 },
     { id: "accounts", label: t.settings.nav.accounts, icon: KeyRound },
@@ -172,6 +254,7 @@ export const SettingsTab: React.FC = () => {
 
   return (
     <div
+      ref={box}
       style={{
         height: "100%",
         overflowY: "auto",
@@ -180,28 +263,9 @@ export const SettingsTab: React.FC = () => {
         zIndex: 2,
       }}
     >
-      <div
-        style={{
-          maxWidth: 1020,
-          margin: "0 auto",
-          display: "grid",
-          gridTemplateColumns: "220px 1fr",
-          gap: 18,
-          alignItems: "start",
-        }}
-      >
+      <div className="settings-layout">
         {/* Section Navigation */}
-        <nav
-          className="op-panel"
-          style={{
-            padding: 8,
-            display: "flex",
-            flexDirection: "column",
-            gap: 3,
-            position: "sticky",
-            top: 0,
-          }}
-        >
+        <nav className="op-panel settings-nav">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -209,25 +273,10 @@ export const SettingsTab: React.FC = () => {
               <button
                 key={item.id}
                 type="button"
+                className="settings-nav-item"
+                data-active={active}
+                aria-current={active ? "page" : undefined}
                 onClick={() => setActiveTab("settings", item.id)}
-                style={{
-                  height: 36,
-                  padding: "0 12px",
-                  borderRadius: 7,
-                  border: "none",
-                  background: active ? "var(--accent)" : "transparent",
-                  color: active ? "var(--on-accent)" : "var(--text-2)",
-                  fontFamily: "var(--font-sans)",
-                  fontSize: 13,
-                  fontVariationSettings: active
-                    ? '"wdth" 108, "wght" 730'
-                    : '"wdth" 100, "wght" 500',
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 9,
-                  cursor: "pointer",
-                  textAlign: "left",
-                }}
               >
                 <Icon size={15} />
                 {item.label}
@@ -237,79 +286,83 @@ export const SettingsTab: React.FC = () => {
         </nav>
 
         {/* Active Section Body */}
-        <div className="op-panel" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 18 }}>
+        <div className="op-panel settings-body" data-natal-clear="">
           {/* 1. Pastas e organização */}
           {activeSection === "folders" && (
             <>
-              <h2 className="font-display" style={{ margin: 0, fontSize: 18 }}>
+              <h2 className="font-display settings-title">
                 {t.settings.nav.folders}
               </h2>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>{t.settings.folders.musicRoot}</span>
+              <div className="settings-group">
+                <span className="settings-label">{t.settings.folders.musicRoot}</span>
                 <PathPreview
                   path={settings.music_root}
                   onClick={() => pickRootFolder("music_root")}
                 />
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>{t.settings.folders.videoRoot}</span>
+              <div className="settings-group">
+                <span className="settings-label">{t.settings.folders.videoRoot}</span>
                 <PathPreview
                   path={settings.video_root}
                   onClick={() => pickRootFolder("video_root")}
                 />
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>
+              <div className="settings-group">
+                <span className="settings-label">
                   {t.settings.folders.chips}
                 </span>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <div className="settings-tags">
                   {t.settings.templateTokens.map((tk) => (
-                    <Chip
-                      key={tk.token}
-                      onClick={() =>
-                        updateSettings({
-                          video_template: `${settings.video_template}\\${tk.token}`,
-                        })
-                      }
-                      title={t.settings.folders.insertToken(tk.token)}
-                    >
-                      [{tk.label}]
-                    </Chip>
+                    <Tooltip key={tk.token} content={t.settings.folders.insertToken(tk.token)}>
+                      <Chip
+                        onClick={() =>
+                          updateSettings({
+                            video_template: `${settings.video_template}\\${tk.token}`,
+                          })
+                        }
+                      >
+                        [{tk.label}]
+                      </Chip>
+                    </Tooltip>
                   ))}
                 </div>
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={{ fontSize: 13, fontWeight: 600 }}>{t.settings.folders.audioTemplate}</label>
+              <div className="settings-group">
+                <label className="settings-label" htmlFor="settings-audio-template">{t.settings.folders.audioTemplate}</label>
                 <input
-                  className="op-input font-mono-num"
+                  id="settings-audio-template"
+                  className="op-input settings-field"
+                  data-mono
+                  spellCheck={false}
                   value={settings.audio_template}
                   onChange={(e) => updateSettings({ audio_template: e.target.value })}
-                  style={{ height: 36, padding: "0 12px", fontSize: 13 }}
                 />
-                <span className="font-mono-num" style={{ fontSize: 11.5, color: "var(--text-2)" }}>
+                <span className="settings-path-preview">
                   {t.settings.folders.preview(audioPreview)}
                 </span>
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={{ fontSize: 13, fontWeight: 600 }}>{t.settings.folders.videoTemplate}</label>
+              <div className="settings-group">
+                <label className="settings-label" htmlFor="settings-video-template">{t.settings.folders.videoTemplate}</label>
                 <input
-                  className="op-input font-mono-num"
+                  id="settings-video-template"
+                  className="op-input settings-field"
+                  data-mono
+                  spellCheck={false}
                   value={settings.video_template}
                   onChange={(e) => updateSettings({ video_template: e.target.value })}
-                  style={{ height: 36, padding: "0 12px", fontSize: 13 }}
                 />
-                <span className="font-mono-num" style={{ fontSize: 11.5, color: "var(--text-2)" }}>
+                <span className="settings-path-preview">
                   {t.settings.folders.preview(videoPreview)}
                 </span>
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>{t.settings.folders.collision}</span>
+              <div className="settings-group">
+                <span className="settings-label">{t.settings.folders.collision}</span>
                 <Segmented<CollisionPolicy>
                   id="collision-policy"
                   value={settings.collision_policy}
@@ -327,13 +380,13 @@ export const SettingsTab: React.FC = () => {
           {/* 2. Rede e banda */}
           {activeSection === "network" && (
             <>
-              <h2 className="font-display" style={{ margin: 0, fontSize: 18 }}>
+              <h2 className="font-display settings-title">
                 {t.settings.nav.network}
               </h2>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>{t.settings.network.profile}</span>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div className="settings-group">
+                <span className="settings-label">{t.settings.network.profile}</span>
+                <div className="settings-tags">
                   {(
                     [
                       ["unlimited", t.settings.network.unlimited],
@@ -356,14 +409,19 @@ export const SettingsTab: React.FC = () => {
                 </div>
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                  <span>{t.settings.network.customLimit}</span>
-                  <strong className="font-mono-num">
+              <div className="settings-group" style={settings.bandwidth_profile === "custom" ? undefined : { opacity: 0.45 }}>
+                <div className="settings-slider-head">
+                  <span className="settings-label">
+                    {settings.bandwidth_profile === "custom"
+                      ? t.settings.network.customLimit
+                      : w("Arraste para usar um limite personalizado", "Drag to set a custom limit", "Arrastra para usar un límite personalizado")}
+                  </span>
+                  <strong>
                     {formatDualBandwidth(settings.custom_limit_bps, settings.speed_unit)}
                   </strong>
                 </div>
                 <Slider
+                  ariaLabel={t.settings.network.customLimit}
                   min={0}
                   max={100}
                   step={0.5}
@@ -377,7 +435,7 @@ export const SettingsTab: React.FC = () => {
                     });
                   }}
                 />
-                <div className="font-mono-num" style={{ fontSize: 11.5, color: "var(--text-3)" }}>
+                <div className="settings-meta">
                   {t.settings.network.peak}{" "}
                   {limiterStats.peak_7d_bps > 0
                     ? formatDualBandwidth(limiterStats.peak_7d_bps, settings.speed_unit)
@@ -388,8 +446,8 @@ export const SettingsTab: React.FC = () => {
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-                <span style={{ fontSize: 13 }}>{t.settings.network.unit}</span>
+              <div className="settings-inline">
+                <span className="settings-label">{t.settings.network.unit}</span>
                 <Segmented<SpeedUnit>
                   id="speed-unit"
                   value={settings.speed_unit}
@@ -401,43 +459,35 @@ export const SettingsTab: React.FC = () => {
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
-                <div>
-                  <label style={{ fontSize: 12, color: "var(--text-2)" }}>{t.settings.network.global}</label>
-                  <input
-                    type="number"
+              <div className="settings-field-grid">
+                <div className="settings-field-cell">
+                  <span className="settings-sublabel">{t.settings.network.global}</span>
+                  <NumberField
+                    label={t.settings.network.global}
                     min={1}
                     max={6}
-                    className="op-input font-mono-num"
                     value={settings.global_concurrency}
-                    onChange={(e) => {
-                      const n = Math.max(1, Math.min(6, Number(e.target.value) || 3));
+                    onChange={(n) => {
+                      if (n === null) return;
                       api.setConcurrency(n);
                       updateSettings({ global_concurrency: n });
                     }}
-                    style={{ width: "100%", height: 34, padding: "0 10px", marginTop: 4 }}
                   />
                 </div>
                 {["youtube", "instagram", "tiktok"].map((host) => (
-                  <div key={host}>
-                    <label style={{ fontSize: 12, color: "var(--text-2)" }}>
-                      {t.settings.network.perHost(host)}
-                    </label>
-                    <input
-                      type="number"
+                  <div key={host} className="settings-field-cell">
+                    <span className="settings-sublabel">
+                      {t.settings.network.perHost(HOST_NAMES[host] ?? host)}
+                    </span>
+                    <NumberField
+                      label={t.settings.network.perHost(HOST_NAMES[host] ?? host)}
                       min={1}
                       max={4}
-                      className="op-input font-mono-num"
                       value={settings.host_concurrency[host] ?? 2}
-                      onChange={(e) =>
-                        updateSettings({
-                          host_concurrency: {
-                            ...settings.host_concurrency,
-                            [host]: Math.max(1, Math.min(4, Number(e.target.value) || 1)),
-                          },
-                        })
-                      }
-                      style={{ width: "100%", height: 34, padding: "0 10px", marginTop: 4 }}
+                      onChange={(n) => {
+                        if (n !== null)
+                          updateSettings({ host_concurrency: { ...settings.host_concurrency, [host]: n } });
+                      }}
                     />
                   </div>
                 ))}
@@ -445,20 +495,22 @@ export const SettingsTab: React.FC = () => {
             </>
           )}
 
+          {activeSection === "received" && <ReceivedSection />}
+
           {/* 3. Modo jogo */}
           {activeSection === "gamemode" && (
             <>
-              <h2 className="font-display" style={{ margin: 0, fontSize: 18 }}>
+              <h2 className="font-display settings-title">
                 {t.settings.nav.gamemode}
               </h2>
-              <p style={{ margin: 0, fontSize: 13, color: "var(--text-2)" }}>
+              <p className="settings-text">
                 {t.settings.gamemode.introBefore}{" "}
-                <code className="font-mono-num">IDLE_PRIORITY_CLASS</code>{" "}
+                <code>IDLE_PRIORITY_CLASS</code>{" "}
                 {t.settings.gamemode.introAfter}
               </p>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>{t.settings.gamemode.control}</span>
+              <div className="settings-inline">
+                <span className="settings-label">{t.settings.gamemode.control}</span>
                 <Segmented<GameModeOverride>
                   id="gm-override"
                   value={settings.game_mode_override}
@@ -474,7 +526,7 @@ export const SettingsTab: React.FC = () => {
                   ]}
                 />
                 {gameMode.active && (
-                  <span style={{ fontSize: 12, color: "var(--accent-text)", fontWeight: 700 }}>
+                  <span style={{ fontSize: "var(--fs-sm)", color: "var(--accent-text)", fontWeight: "var(--fw-strong)" }}>
                     {t.settings.gamemode.activeNow(gameMode.reason || t.settings.gamemode.fallbackReason)}
                   </span>
                 )}
@@ -486,32 +538,35 @@ export const SettingsTab: React.FC = () => {
                 label={t.settings.gamemode.autoToggle}
               />
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>
+              <div className="settings-group">
+                <span className="settings-label">
                   {t.settings.gamemode.exeList}
                 </span>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <div className="settings-tags">
                   {settings.game_exe_list.map((exe) => (
-                    <Chip
-                      key={exe}
-                      onClick={() =>
-                        updateSettings({
-                          game_exe_list: settings.game_exe_list.filter((x) => x !== exe),
-                        })
-                      }
-                      title={t.settings.gamemode.clickToRemove}
-                    >
-                      {exe} ×
-                    </Chip>
+                    <Tooltip key={exe} content={t.settings.gamemode.clickToRemove}>
+                      <Chip
+                        aria-label={t.settings.gamemode.clickToRemove + " · " + exe}
+                        onClick={() =>
+                          updateSettings({
+                            game_exe_list: settings.game_exe_list.filter((x) => x !== exe),
+                          })
+                        }
+                      >
+                        {exe} <X size={12} aria-hidden="true" />
+                      </Chip>
+                    </Tooltip>
                   ))}
                 </div>
-                <div style={{ display: "flex", gap: 8 }}>
+                <div className="settings-actions" style={{ flexWrap: "nowrap" }}>
                   <input
-                    className="op-input font-mono-num"
+                    className="op-input settings-field"
+                    data-mono
+                    spellCheck={false}
+                    aria-label={t.settings.gamemode.exeList}
                     placeholder={forPlatform(t.settings.gamemode.exePlaceholder)}
                     value={newGameExe}
                     onChange={(e) => setNewGameExe(e.target.value)}
-                    style={{ height: 34, padding: "0 10px", flex: 1 }}
                   />
                   <Button
                     variant="secondary"
@@ -530,11 +585,11 @@ export const SettingsTab: React.FC = () => {
                 </div>
 
                 {runningProcs.length > 0 && (
-                  <div style={{ marginTop: 4 }}>
-                    <div style={{ fontSize: 11.5, color: "var(--text-3)", marginBottom: 6 }}>
+                  <div className="settings-group" style={{ marginTop: 4, gap: 6 }}>
+                    <span className="settings-meta">
                       {t.settings.gamemode.runningNow}
-                    </div>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", maxHeight: 90, overflowY: "auto" }}>
+                    </span>
+                    <div className="settings-tags" style={{ maxHeight: 102, overflowY: "auto" }}>
                       {runningProcs
                         .filter(
                           (p) =>
@@ -552,7 +607,8 @@ export const SettingsTab: React.FC = () => {
                               })
                             }
                           >
-                            + {proc}
+                            <Plus size={12} aria-hidden="true" />
+                            {proc}
                           </Chip>
                         ))}
                     </div>
@@ -565,62 +621,38 @@ export const SettingsTab: React.FC = () => {
           {/* 4. Contas e cookies */}
           {activeSection === "accounts" && (
             <>
-              <h2 className="font-display" style={{ margin: 0, fontSize: 18 }}>
+              <h2 className="font-display settings-title">
                 {t.settings.accounts.title}
               </h2>
 
-              <div
-                style={{
-                  padding: "10px 12px",
-                  borderRadius: 8,
-                  border: "1px solid var(--warn)",
-                  background: "var(--surface-2)",
-                  fontSize: 12.5,
-                  display: "flex",
-                  gap: 10,
-                  alignItems: "flex-start",
-                }}
-              >
-                <AlertTriangle size={16} color="var(--warn)" style={{ marginTop: 2, flexShrink: 0 }} />
+              <div className="settings-alert">
+                <AlertCircle size={16} aria-hidden="true" />
                 <div>
                   <strong style={{ color: "var(--warn)" }}>{t.settings.accounts.youtubeWarnTitle}</strong>{" "}
                   {forPlatform(t.settings.accounts.youtubeWarnBody)} <strong>Firefox</strong>{" "}
-                  {t.settings.accounts.youtubeWarnOr} <code className="font-mono-num">cookies.txt</code>.
+                  {t.settings.accounts.youtubeWarnOr} <code>cookies.txt</code>.
                 </div>
               </div>
 
-              <div style={{ fontSize: 12.5, color: "var(--text-2)" }}>
+              <p className="settings-text">
                 {forPlatform(t.settings.accounts.cookiesNote)}
-              </div>
+              </p>
 
               {accountMsg && (
-                <div style={{ fontSize: 12.5, color: "var(--accent-text)" }}>{accountMsg}</div>
+                <p className="settings-text" role="status" style={{ color: "var(--accent-text)" }}>{accountMsg}</p>
               )}
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="settings-list">
                 {ACCOUNT_PLATFORMS.map((plat) => {
                   const acc = settings.accounts[plat.id];
                   const isWindowOpen = openLoginPlatform === plat.id;
                   return (
-                    <div
-                      key={plat.id}
-                      style={{
-                        padding: "12px 14px",
-                        borderRadius: 8,
-                        background: "var(--surface-2)",
-                        border: "1px solid var(--line)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        flexWrap: "wrap",
-                        gap: 12,
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div key={plat.id} className="settings-item">
+                      <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
                         <PlatformIcon slug={plat.slug} color={plat.color} size={18} />
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: 13.5 }}>{plat.name}</div>
-                          <div style={{ fontSize: 11.5, color: "var(--text-2)" }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="settings-item-name">{plat.name}</div>
+                          <div className="settings-item-meta">
                             {acc
                               ? t.settings.accounts.connected(
                                   acc.auth_kind === "firefox_browser"
@@ -642,7 +674,7 @@ export const SettingsTab: React.FC = () => {
                           <>
                             <Button
                               size="sm"
-                              variant="primary"
+                              variant="secondary"
                               onClick={async () => {
                                 await api.connectFirefoxCookies("youtube");
                                 await loadSettings();
@@ -674,7 +706,7 @@ export const SettingsTab: React.FC = () => {
                         {!acc && !isWindowOpen && (
                           <Button
                             size="sm"
-                            variant={plat.id === "youtube" ? "ghost" : "primary"}
+                            variant={plat.id === "youtube" ? "ghost" : "secondary"}
                             onClick={async () => {
                               try {
                                 setAccountMsg(null);
@@ -693,7 +725,7 @@ export const SettingsTab: React.FC = () => {
                         {isWindowOpen && (
                           <Button
                             size="sm"
-                            variant="primary"
+                            variant="secondary"
                             onClick={async () => {
                               try {
                                 await api.finishLoginPlatform(plat.id);
@@ -733,33 +765,23 @@ export const SettingsTab: React.FC = () => {
           {/* 5. Padrões e presets */}
           {activeSection === "presets" && (
             <>
-              <h2 className="font-display" style={{ margin: 0, fontSize: 18 }}>
+              <h2 className="font-display settings-title">
                 {t.settings.presets.title}
               </h2>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <Backup/>
+              <div className="settings-list">
                 {presets.map((p) => (
-                  <div
-                    key={p.id}
-                    style={{
-                      padding: "10px 14px",
-                      borderRadius: 8,
-                      background: "var(--surface-2)",
-                      border: "1px solid var(--line)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>
+                  <div key={p.id} className="settings-item">
+                    <div style={{ minWidth: 0, flex: "1 1 240px" }}>
+                      <div className="settings-item-name">
                         {p.name}{" "}
                         {p.builtin && (
-                          <span style={{ fontSize: 11, color: "var(--text-3)", fontWeight: 400 }}>
+                          <span className="settings-meta" style={{ fontWeight: "var(--fw-body)" }}>
                             {t.settings.presets.builtin}
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: 12, color: "var(--text-2)" }}>{p.description}</div>
+                      <div className="settings-sublabel">{p.description}</div>
                     </div>
                     {!p.builtin && (
                       <Button
@@ -782,11 +804,11 @@ export const SettingsTab: React.FC = () => {
           {/* 6. Aparência */}
           {activeSection === "appearance" && (
             <>
-              <h2 className="font-display" style={{ margin: 0, fontSize: 18 }}>
+              <h2 className="font-display settings-title">
                 {t.settings.appearance.title}
               </h2>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 10 }}>
+              <div className="theme-grid">
                 {(
                   [
                     { id: "sangue", name: t.settings.appearance.themes.sangue, swA: "#FA023E", swB: "#161616" },
@@ -798,45 +820,57 @@ export const SettingsTab: React.FC = () => {
                 ).map((th) => {
                   const selected = settings.theme === th.id;
                   return (
-                    <button
+                    <SelectableCard
                       key={th.id}
-                      type="button"
-                      onClick={() => updateSettings({ theme: th.id })}
-                      style={{
-                        padding: 12,
-                        borderRadius: 8,
-                        background: "var(--surface-2)",
-                        border: selected ? "2px solid var(--accent)" : "1px solid var(--line)",
-                        color: "var(--text)",
-                        cursor: "pointer",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 8,
-                        textAlign: "left",
-                      }}
+                      className="theme-card"
+                      selected={selected}
+                      label={th.name}
+                      onSelect={() => updateSettings({ theme: th.id })}
                     >
-                      <div
-                        style={{
-                          height: 28,
-                          borderRadius: 5,
-                          background: `repeating-linear-gradient(-45deg, ${th.swA} 0 10px, ${th.swB} 10px 18px)`,
-                          border: "1px solid var(--line)",
-                        }}
+                      <span
+                        className="theme-swatch"
+                        aria-hidden="true"
+                        style={{ background: `repeating-linear-gradient(-45deg, ${th.swA} 0 10px, ${th.swB} 10px 18px)` }}
                       />
-                      <span style={{ fontWeight: 700, fontSize: 13 }}>{th.name}</span>
-                    </button>
+                      <span className="theme-name">{th.name}</span>
+                    </SelectableCard>
                   );
                 })}
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                  <span>{t.settings.appearance.intensity}</span>
-                  <span className="font-mono-num">
+              {christmas && (
+                <div className="natal-setting">
+                  <Toggle
+                    checked={settings.christmas_theme !== false}
+                    onChange={(v) => updateSettings({ christmas_theme: v })}
+                    label={w("Tema de Natal", "Christmas theme", "Tema navideño")}
+                  />
+                  <small>
+                    {w(
+                      "Neve que cai e se acumula, luzes, um gorro no logo e um “Feliz Natal” no rodapé. Disponível até 2 de janeiro.",
+                      "Snow that falls and piles up, lights, a hat on the logo and a “Merry Christmas” in the status bar. Available until January 2.",
+                      "Nieve que cae y se acumula, luces, un gorro en el logo y un “Feliz Navidad” en la barra inferior. Disponible hasta el 2 de enero.",
+                    )}
+                    {reduceMotion &&
+                      " " +
+                        w(
+                          "Com Reduzir movimento, a neve não cai e as luzes ficam paradas.",
+                          "With Reduce motion on, the snow doesn't fall and the lights stay still.",
+                          "Con Reducir el movimiento, la nieve no cae y las luces quedan quietas.",
+                        )}
+                  </small>
+                </div>
+              )}
+
+              <div className="settings-group">
+                <div className="settings-slider-head">
+                  <span className="settings-label">{t.settings.appearance.intensity}</span>
+                  <span>
                     {Math.round((settings.shader_intensity ?? 1) * 100)}%
                   </span>
                 </div>
                 <Slider
+                  ariaLabel={t.settings.appearance.intensity}
                   min={0.1}
                   max={1.0}
                   step={0.05}
@@ -845,20 +879,44 @@ export const SettingsTab: React.FC = () => {
                 />
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                  <span>{t.settings.appearance.density}</span>
-                  <span className="font-mono-num">
-                    {formatDecimal(settings.shader_stripe_density, 2)}x
+              <div className="settings-group">
+                <div className="settings-slider-head">
+                  <span className="settings-label">{t.settings.appearance.density}</span>
+                  <span>
+                    {formatDecimal(settings.shader_stripe_density, 2)}×
                   </span>
                 </div>
                 <Slider
+                  ariaLabel={t.settings.appearance.density}
                   min={0.7}
                   max={1.4}
                   step={0.05}
                   value={[settings.shader_stripe_density]}
                   onValueChange={([v]) => updateSettings({ shader_stripe_density: v })}
                 />
+              </div>
+
+              <div className="settings-group">
+                <span className="settings-label">{t.settings.appearance.frameRate}</span>
+                <Segmented<"display" | "60" | "30">
+                  id="background-fps"
+                  label={t.settings.appearance.frameRate}
+                  value={settings.background_fps === 60 ? "60" : settings.background_fps === 30 ? "30" : "display"}
+                  onChange={(v) => updateSettings({ background_fps: v === "60" ? 60 : v === "30" ? 30 : null })}
+                  disabled={reduceMotion}
+                  options={[
+                    { value: "display", label: t.settings.appearance.frameRateDisplay },
+                    { value: "60", label: t.settings.appearance.frameRate60 },
+                    { value: "30", label: t.settings.appearance.frameRate30 },
+                  ]}
+                />
+                <span className="settings-meta">
+                  {!reduceMotion
+                    ? t.settings.appearance.frameRateHelp
+                    : settings.reduce_motion
+                      ? t.settings.appearance.frameRateStill
+                      : t.settings.appearance.frameRateStillSystem}
+                </span>
               </div>
 
               <Toggle
@@ -872,34 +930,35 @@ export const SettingsTab: React.FC = () => {
           {/* 7. Componentes */}
           {activeSection === "components" && (
             <>
-              <h2 className="font-display" style={{ margin: 0, fontSize: 18 }}>
-                {t.settings.components.title}
-              </h2>
+              <div className="settings-head">
+                <h2 className="font-display settings-title">
+                  {t.settings.components.title}
+                </h2>
+                <Button size="sm" variant="secondary" onClick={()=>window.dispatchEvent(new CustomEvent("tools-view",{detail:"news"}))}>
+                  {w("Novidades da 2.0.0", "What’s new in 2.0.0", "Novedades de la 2.0.0")}
+                </Button>
+              </div>
+              {updateBlocker && (
+                <div className="settings-alert" role="alert">
+                  <AlertCircle size={16} aria-hidden="true" />
+                  <span>{updateBlocker}</span>
+                </div>
+              )}
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+              <div className="settings-versions">
                 {[
-                  { label: "yt-dlp (unpackaged)", ver: binsStatus.ytdlp_version },
-                  { label: "Deno JS Runtime", ver: binsStatus.deno_version },
+                  { label: "yt-dlp", ver: binsStatus.ytdlp_version },
+                  { label: "Deno", ver: binsStatus.deno_version },
                   { label: "FFmpeg + FFprobe", ver: binsStatus.ffmpeg_version },
                 ].map((c) => (
-                  <div
-                    key={c.label}
-                    style={{
-                      padding: 12,
-                      borderRadius: 8,
-                      background: "var(--surface-2)",
-                      border: "1px solid var(--line)",
-                    }}
-                  >
-                    <div style={{ fontSize: 11.5, color: "var(--text-2)" }}>{c.label}</div>
-                    <div className="font-mono-num" style={{ fontSize: 16, fontWeight: 700, marginTop: 4 }}>
-                      {c.ver}
-                    </div>
+                  <div key={c.label} className="settings-version">
+                    <span>{c.label}</span>
+                    <strong>{c.ver}</strong>
                   </div>
                 ))}
               </div>
 
-              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+              <div className="settings-actions">
                 <Segmented<string>
                   id="ytdlp-channel"
                   value={settings.ytdlp_channel}
@@ -922,8 +981,11 @@ export const SettingsTab: React.FC = () => {
                     }
                   }}
                 >
-                  <RefreshCw size={14} />{" "}
-                  {updatingYtdlp ? t.settings.components.updating : t.settings.components.update}
+                  <RefreshCw size={14} aria-hidden="true" />
+                  <StableLabel
+                    options={[t.settings.components.update, t.settings.components.updating]}
+                    value={updatingYtdlp ? t.settings.components.updating : t.settings.components.update}
+                  />
                 </Button>
 
                 {binsStatus.ytdlp_previous_version && (
@@ -934,65 +996,56 @@ export const SettingsTab: React.FC = () => {
                       setBinsStatus(await api.getBinsStatus());
                     }}
                   >
-                    <RotateCcw size={14} /> {t.settings.components.rollback(binsStatus.ytdlp_previous_version)}
+                    <RotateCcw size={14} aria-hidden="true" />
+                    {t.settings.components.rollback(binsStatus.ytdlp_previous_version)}
                   </Button>
                 )}
 
                 <Button
                   variant="secondary"
-                  onClick={async () => {
-                    setDiagOutput(t.settings.components.running);
-                    const out = await api.runYtdlpDiagnostic();
-                    setDiagOutput(out);
-                  }}
+                  disabled={testing}
+                  onClick={runDiagnostic}
                 >
                   {t.settings.components.test}
                 </Button>
               </div>
 
               {diagOutput && (
-                <pre
-                  className="font-mono-num selectable"
-                  style={{
-                    margin: 0,
-                    padding: 10,
-                    borderRadius: 8,
-                    background: "var(--bg)",
-                    border: "1px solid var(--line)",
-                    fontSize: 11,
-                    color: "var(--text-2)",
-                    whiteSpace: "pre-wrap",
-                  }}
-                >
+                <pre aria-live="polite" id="diagnostic-output" className="settings-pre selectable">
                   {diagOutput}
                 </pre>
               )}
 
-              {/* Detected GPU Encoders & FFmpeg Filters */}
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              {/* Detected GPU Encoders & FFmpeg Filters: what was found, not buttons. */}
+              <div className="settings-group">
+                <span className="settings-label">
                   {t.settings.components.gpuEncoders}
-                </div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {binsStatus.capabilities.hw_encoders.length > 0 ? (
+                </span>
+                <div className="settings-tags">
+                  {/* The test runs in the background after start; bins:status brings the result. */}
+                  {binsStatus.capabilities.gpu_checked === false ? (
+                    <span className="settings-sublabel" role="status">
+                      {w("Verificando a GPU…", "Checking the GPU…", "Comprobando la GPU…")}
+                    </span>
+                  ) : binsStatus.capabilities.hw_encoders.length > 0 ? (
                     binsStatus.capabilities.hw_encoders.map((enc) => (
-                      <Chip key={enc} active>
+                      <span key={enc} className="settings-tag font-mono-num">
                         {enc}
-                      </Chip>
+                      </span>
                     ))
                   ) : (
-                    <span style={{ fontSize: 12, color: "var(--text-2)" }}>
+                    <span className="settings-sublabel">
                       {t.settings.components.noGpu}
                     </span>
                   )}
                 </div>
               </div>
 
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              <div className="settings-group">
+                <span className="settings-label">
                   {t.settings.components.filters}
-                </div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                </span>
+                <div className="settings-tags">
                   {[
                     [t.settings.components.filterNames.soxr, binsStatus.capabilities.has_soxr],
                     [t.settings.components.filterNames.loudnorm, binsStatus.capabilities.has_loudnorm],
@@ -1001,57 +1054,36 @@ export const SettingsTab: React.FC = () => {
                     [t.settings.components.filterNames.whisper, binsStatus.capabilities.has_whisper],
                     [t.settings.components.filterNames.palettegen, binsStatus.capabilities.has_palettegen],
                   ].map(([name, ok]) => (
-                    <Chip key={String(name)} active={Boolean(ok)} disabled={!ok}>
+                    <span key={String(name)} className="settings-tag" data-off={ok ? undefined : ""}>
                       {String(name)}
-                    </Chip>
+                    </span>
                   ))}
                 </div>
               </div>
 
+              <Maintenance/>
+
               {/* Searchable Supported Sites (`yt-dlp --list-extractors`) */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ fontSize: 13, fontWeight: 600 }}>
+              <div className="settings-group">
+                <label className="settings-label" htmlFor="settings-sites">
                   {t.settings.components.sites(extractors.length)}
-                </div>
+                </label>
                 <input
-                  className="op-input"
+                  id="settings-sites"
+                  className="op-input settings-field"
+                  spellCheck={false}
                   placeholder={t.settings.components.sitesPlaceholder}
                   value={extractorSearch}
                   onChange={(e) => setExtractorSearch(e.target.value)}
-                  style={{ height: 34, padding: "0 10px", fontSize: 12.5 }}
                 />
-                <div
-                  className="font-mono-num"
-                  style={{
-                    maxHeight: 150,
-                    overflowY: "auto",
-                    padding: 8,
-                    borderRadius: 6,
-                    background: "var(--surface-2)",
-                    border: "1px solid var(--line)",
-                    fontSize: 11.5,
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 6,
-                  }}
-                >
+                <div className="settings-sites">
                   {extractors
                     .filter((e) =>
                       e.toLowerCase().includes(extractorSearch.trim().toLowerCase())
                     )
                     .slice(0, 120)
                     .map((ex) => (
-                      <span
-                        key={ex}
-                        style={{
-                          padding: "2px 6px",
-                          borderRadius: 4,
-                          background: "var(--bg)",
-                          border: "1px solid var(--line)",
-                        }}
-                      >
-                        {ex}
-                      </span>
+                      <span key={ex}>{ex}</span>
                     ))}
                 </div>
               </div>
@@ -1061,44 +1093,62 @@ export const SettingsTab: React.FC = () => {
           {/* 8. Avançado */}
           {activeSection === "advanced" && (
             <>
-              <h2 className="font-display" style={{ margin: 0, fontSize: 18 }}>
+              <h2 className="font-display settings-title">
                 {t.settings.advanced.title}
               </h2>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={{ fontSize: 13, fontWeight: 600 }}>
+              <div className="settings-group">
+                <label className="settings-label" htmlFor="settings-extra-args">
                   {t.settings.advanced.extraArgs}
                 </label>
                 <input
-                  className="op-input font-mono-num"
+                  id="settings-extra-args"
+                  className="op-input settings-field"
+                  data-mono
+                  spellCheck={false}
+                  aria-invalid={!!argsIssue || undefined}
+                  aria-describedby="extra-args-status"
                   placeholder={t.settings.advanced.extraArgsPlaceholder}
                   value={extraArgsText}
                   onChange={(e) => setExtraArgsText(e.target.value)}
-                  onBlur={() =>
-                    updateSettings({
-                      global_extra_ytdlp_args: extraArgsText
-                        .split(/\s+/)
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    })
-                  }
-                  style={{ height: 36, padding: "0 12px", fontSize: 12.5 }}
+                  onBlur={() => {
+                    // The queue's own parser splits quotes and refuses blocked options.
+                    void api
+                      .parseExtraArgs(extraArgsText)
+                      .then((args) => updateSettings({ global_extra_ytdlp_args: args }))
+                      .catch(() => {});
+                  }}
                 />
-                <span style={{ fontSize: 11.5, color: "var(--text-3)" }}>
+                <span className="settings-meta">
                   {t.settings.advanced.blockedBefore}
-                  <code className="font-mono-num">--exec</code>,{" "}
-                  <code className="font-mono-num">-o</code>,{" "}
-                  <code className="font-mono-num">--proxy</code>
+                  <code>--exec</code>,{" "}
+                  <code>-o</code>,{" "}
+                  <code>--proxy</code>
                   {t.settings.advanced.blockedAfter}
                 </span>
+                <small id="extra-args-status" role="status" className={argsIssue ? "settings-field-error" : "settings-field-note"}>
+                  {argsIssue ||
+                    (argsCount === 1
+                      ? w("1 argumento válido.", "1 valid argument.", "1 argumento válido.")
+                      : argsCount
+                        ? w(`${argsCount} argumentos válidos.`, `${argsCount} valid arguments.`, `${argsCount} argumentos válidos.`)
+                        : "")}
+                </small>
+                {argsIssue && (
+                  <div>
+                    <Button size="sm" variant="secondary" onClick={() => setExtraArgsText(quoteArgs(settings.global_extra_ytdlp_args))}>
+                      {w("Voltar ao que está salvo", "Restore saved arguments", "Volver a lo guardado")}
+                    </Button>
+                  </div>
+                )}
               </div>
 
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <div className="settings-actions">
                 <Button variant="secondary" onClick={() => api.openDataFolder("roaming")}>
-                  <FolderOpen size={14} /> {t.settings.advanced.openConfig}
+                  <FolderOpen size={14} aria-hidden="true" /> {t.settings.advanced.openConfig(CONFIG_DIR)}
                 </Button>
                 <Button variant="secondary" onClick={() => api.openDataFolder("local")}>
-                  <FolderOpen size={14} /> {t.settings.advanced.openLocal}
+                  <FolderOpen size={14} aria-hidden="true" /> {t.settings.advanced.openLocal(LOCAL_DIR)}
                 </Button>
               </div>
             </>

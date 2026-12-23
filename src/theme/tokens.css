@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Archivo";
-  src: url("../assets/fonts/Archivo-Variable.ttf") format("truetype-variations");
+  src: url("../assets/fonts/Archivo-Variable.woff2") format("woff2");
   font-weight: 100 900;
   font-stretch: 62% 125%;
   font-style: normal;
@@ -9,7 +9,7 @@
 
 @font-face {
   font-family: "JetBrains Mono";
-  src: url("../assets/fonts/JetBrainsMono-Variable.ttf") format("truetype-variations");
+  src: url("../assets/fonts/JetBrainsMono-Variable.woff2") format("woff2");
   font-weight: 100 800;
   font-style: normal;
   font-display: block;
@@ -17,6 +17,7 @@
 
 :root,
 [data-theme="sangue"] {
+  color-scheme: dark;
   --op-a: #FA023E;
   --op-b: #161616;
   --bg: #0E0E10;
@@ -27,15 +28,21 @@
   --text-2: #A8A39C;
   --text-3: #948F89;
   --accent: #FA023E;
+  --accent-hover: #F92557;
   --accent-text: #FF5C7A;
   --on-accent: #0E0E10;
   --warn: #FFB547;
   --ok: #3DDC84;
   --stripe-fg: #FA023E;
   --stripe-bg: #161616;
+  --media-bg: #0E0E10;
+  --snow: #F2EEE6;
+  --snow-edge: transparent;
+  --bubble-out-meta: #656361;
 }
 
 [data-theme="papel"] {
+  color-scheme: light;
   --op-a: #161616;
   --op-b: #F2EEE6;
   --bg: #F2EEE6;
@@ -46,15 +53,21 @@
   --text-2: #3D3A36;
   --text-3: #54504A;
   --accent: #C80032;
+  --accent-hover: #AD032E;
   --accent-text: #B0002B;
   --on-accent: #F9F6F0;
   --warn: #8A4B00;
   --ok: #146C3B;
   --stripe-fg: #C80032;
   --stripe-bg: #DFD8CA;
+  --media-bg: #161616;
+  --snow: #FFFFFF;
+  --snow-edge: rgba(22, 22, 22, 0.28);
+  --bubble-out-meta: #8F8D88;
 }
 
 [data-theme="acido"] {
+  color-scheme: dark;
   --op-a: #C6FF00;
   --op-b: #121212;
   --bg: #0D0E0B;
@@ -65,15 +78,21 @@
   --text-2: #ABB0A0;
   --text-3: #919786;
   --accent: #C6FF00;
+  --accent-hover: #B2E600;
   --accent-text: #C6FF00;
   --on-accent: #121212;
   --warn: #FFB547;
   --ok: #5EF28E;
   --stripe-fg: #C6FF00;
   --stripe-bg: #151712;
+  --media-bg: #0D0E0B;
+  --snow: #F2F4EA;
+  --snow-edge: transparent;
+  --bubble-out-meta: #646560;
 }
 
 [data-theme="cobalto"] {
+  color-scheme: dark;
   --op-a: #2B4BFF;
   --op-b: #0D0F1A;
   --bg: #0B0D16;
@@ -84,16 +103,22 @@
   --text-2: #A3ACC4;
   --text-3: #8B95B0;
   --accent: #5B78FF;
+  --accent-hover: #718AFE;
   --accent-text: #7B93FF;
   --on-accent: #0B0D16;
   --warn: #FFB547;
   --ok: #42E396;
   --stripe-fg: #2B4BFF;
   --stripe-bg: #0D0F1A;
+  --media-bg: #0B0D16;
+  --snow: #EDF0FA;
+  --snow-edge: transparent;
+  --bubble-out-meta: #61636D;
 }
 
 /* Breu: preto absoluto. Relevo Op-Art em grafite e interface monocromática em creme. */
 [data-theme="breu"] {
+  color-scheme: dark;
   --op-a: #000000;
   --op-b: #1A1A1A;
   --bg: #000000;
@@ -104,21 +129,101 @@
   --text-2: #A8A39C;
   --text-3: #948F89;
   --accent: #F2EEE6;
+  --accent-hover: #E1DDD5;
   --accent-text: #F2EEE6;
   --on-accent: #000000;
   --warn: #FFB547;
   --ok: #3DDC84;
   --stripe-fg: #F2EEE6;
   --stripe-bg: #000000;
+  --media-bg: #000000;
+  --snow: #F2EEE6;
+  --snow-edge: transparent;
+  --bubble-out-meta: #615F5C;
+}
+
+/* Derived from each theme where it is declared. --track is the empty part of a slider or a
+   progress rail: at least 3:1 against bg, surface-1 and surface-2 in all five themes. A sent
+   chat bubble inverts the theme; its time (--bubble-out-meta, per theme) keeps 4.5:1 on it. */
+:root,
+[data-theme] {
+  --track: color-mix(in srgb, var(--text-3) 75%, var(--surface-2));
+  /* Edge of a field (text, number, date): 3:1 like the rail. Dividers keep --line. */
+  --field-line: var(--track);
+  --bubble-out-bg: var(--text);
+  --bubble-out-text: var(--bg);
+  /* Over the window when a dialog fails (ScreenBoundary). */
+  --veil: color-mix(in srgb, var(--bg) 82%, transparent);
+}
+
+/* WebKit before 16.2 (macOS 12) has no color-mix, and a variable made of it leaves the property
+   with no value at all: fields without an edge, sliders without a rail. */
+@supports not (color: color-mix(in srgb, red, red)) {
+  :root,
+  [data-theme] {
+    --track: var(--text-3);
+    --veil: var(--bg);
+  }
 }
 
 :root {
   --font-sans: "Archivo", "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", Consolas, monospace;
 
+  /* Type roles. Weight goes through font-weight and width through
+     font-stretch only: a "wght" in font-variation-settings is inherited and cancels every
+     font-weight below it. */
+  --fw-body: 450;
+  --fw-medium: 560;
+  --fw-action: 640;
+  --fw-strong: 700;
+  --fw-title: 760;
+  --fw-display: 860;
+
+  /* Width axis of Archivo (62-125%) */
+  --stretch-normal: 100%;
+  --stretch-action: 102%;
+  --stretch-title: 110%;
+  --stretch-display: 125%;
+
+  /* Size scale */
+  --fs-2xs: 10px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-base: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 18px;
+  --fs-2xl: 22px;
+
+  /* Sizes and line heights by role: meta 11/14, secondary 12/16, text 13/19, name 13/18,
+     panel title 15/20 */
+  --fs-meta: var(--fs-xs);
+  --fs-small: var(--fs-sm);
+  --fs-body: var(--fs-md);
+  --fs-title: 15px;
+  --lh-meta: 14px;
+  --lh-small: 16px;
+  --lh-body: 19px;
+  --lh-strong: 18px;
+  --lh-title: 20px;
+
   --radius-panel: 10px;
   --radius-input: 12px;
   --radius-pill: 999px;
+
+  /* Control sizes: a form field is 36/12; a dense row uses 32/8. Buttons keep
+     28/36/44 with radius 8. Icon buttons: 28 in a panel header, 24 inside a row, 36 in a composer. */
+  --field-h: 36px;
+  --field-h-sm: 32px;
+  --field-r: var(--radius-input);
+  --field-r-sm: 8px;
+  --control-r: 8px;
+  --menu-row-h: 34px;
+  --menu-row-r: 6px;
+  --icon-btn: 28px;
+  --icon-btn-row: 24px;
+  --icon-btn-composer: 36px;
 
   --dur-micro: 120ms;
   --dur-small: 200ms;
@@ -132,6 +237,12 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 html,
 body,
 #root {
@@ -143,9 +254,10 @@ body,
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-body);
+  font-stretch: var(--stretch-normal);
   line-height: 1.45;
-  font-variation-settings: "wdth" 100, "wght" 450;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
@@ -156,6 +268,60 @@ pre,
 code,
 .selectable {
   user-select: text;
+}
+
+/* Global resets. :where() keeps them at zero specificity, so any component rule wins. */
+:where(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+/* WebKit before 15.4 gives them a 2px margin. */
+:where(button, textarea) {
+  margin: 0;
+}
+
+:where(input, textarea) {
+  caret-color: var(--accent);
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+
+:where(textarea) {
+  resize: none;
+}
+
+:where(summary) {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::marker {
+  content: "";
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+/* Out of the layout too: an arrow without appearance still kept 15 px in Chromium */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+  width: 0;
+  margin: 0;
+}
+
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-results-button {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 ::selection {
@@ -173,7 +339,8 @@ code,
   width: 8px;
   height: 8px;
 }
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
@@ -184,10 +351,19 @@ code,
   background: var(--text-3);
 }
 
-/* Display typography helper — expanded Archivo matching Section 13.3 */
+/* Firefox only: in Chromium the standard properties would switch off the rules above. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
+/* Display typography helper — expanded Archivo */
 .font-display {
   font-family: var(--font-sans);
-  font-variation-settings: "wdth" 125, "wght" 860;
+  font-weight: var(--fw-display);
+  font-stretch: var(--stretch-display);
   text-transform: uppercase;
   letter-spacing: -0.02em;
 }
@@ -195,182 +371,6 @@ code,
 .font-mono-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-}
-
-/* Top Architectural Notch Header + Brand Cutout Pill */
-.notch-header-shell {
-  position: relative;
-  height: 50px;
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  z-index: 25;
-  flex-shrink: 0;
-}
-
-.notch-top-rim {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--surface-1);
-  border-bottom: 1px solid var(--line);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.notch-dock {
-  position: relative;
-  z-index: 3;
-  height: 42px;
-  padding: 5px 6px 5px;
-  background: var(--surface-1);
-  border-radius: 0 0 16px 16px;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-/* Continuous 1px border below the 14px concave shoulder fillets */
-.notch-dock::after {
-  content: "";
-  position: absolute;
-  top: 17px;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-left: 1px solid var(--line);
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  border-radius: 0 0 16px 16px;
-  pointer-events: none;
-}
-
-.notch-ear {
-  position: absolute;
-  top: 3px;
-  width: 14px;
-  height: 14px;
-  pointer-events: none;
-  display: block;
-}
-
-.notch-ear-left {
-  left: -13px;
-}
-
-.notch-ear-right {
-  right: -13px;
-}
-
-.notch-tab-btn {
-  position: relative;
-  height: 31px;
-  padding: 0 13px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
-  z-index: 1;
-  transition: color var(--dur-micro) var(--ease-out);
-}
-
-.notch-tab-btn[data-active="false"]:hover {
-  color: var(--text) !important;
-}
-
-/* Left Brand Pill with true geometric cutout ("furo") revealing live WebGL2 shader */
-.brand-corner-pill {
-  position: absolute;
-  top: 9px;
-  left: 14px;
-  height: 32px;
-  padding: 0 11px 0 6px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  z-index: 3;
-  overflow: hidden;
-}
-
-.brand-pill-bg-mask {
-  position: absolute;
-  inset: 0;
-  background: var(--surface-1);
-  pointer-events: none;
-  z-index: -1;
-  -webkit-mask-image:
-    linear-gradient(#000, #000),
-    linear-gradient(#000, #000);
-  mask-image:
-    linear-gradient(#000, #000),
-    linear-gradient(#000, #000);
-  -webkit-mask-size: 100% 100%, 24px 16px;
-  mask-size: 100% 100%, 24px 16px;
-  -webkit-mask-position: 0 0, 6px 7px;
-  mask-position: 0 0, 6px 7px;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-composite: destination-out;
-  mask-composite: exclude;
-}
-
-.brand-hole-badge {
-  width: 24px;
-  height: 16px;
-  border: 2px solid var(--text);
-  border-radius: 4px;
-  background: transparent;
-  flex-shrink: 0;
-}
-
-.window-controls-pill {
-  position: absolute;
-  top: 9px;
-  right: 14px;
-  height: 32px;
-  padding: 0 3px;
-  border-radius: 10px;
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  z-index: 3;
-}
-
-.win-ctrl-btn {
-  width: 28px;
-  height: 24px;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
-  color: var(--text-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
-}
-
-.win-ctrl-btn:hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.win-ctrl-close:hover {
-  background: var(--accent);
-  color: var(--on-accent);
 }
 
 /* Op-Art striped skeleton for loading states */
@@ -417,7 +417,7 @@ code,
 .op-input {
   background: var(--surface-2);
   color: var(--text);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: var(--radius-input);
   caret-color: var(--accent);
   font-family: var(--font-sans);
@@ -429,313 +429,8 @@ code,
   color: var(--text-3);
 }
 
-.op-input:focus {
-  outline: none;
-  border-color: var(--text);
-}
-
-/* Update notice: a chip in the status bar with its details in a popover */
-.update-chip {
-  height: 22px;
-  padding: 0 9px 0 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--accent);
-  background: transparent;
-  color: var(--accent-text);
-  font-size: 11.5px;
-  font-weight: 650;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.update-chip-dot {
-  position: relative;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.update-chip-dot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: var(--accent);
-  opacity: 0;
-  animation: update-ping 1.6s var(--ease-out) 2;
-}
-
-@keyframes update-ping {
-  from {
-    transform: scale(1);
-    opacity: 0.55;
-  }
-  to {
-    transform: scale(2.8);
-    opacity: 0;
-  }
-}
-
-[data-reduce-motion="true"] .update-chip-dot::after {
-  animation: none;
-}
-
-.update-pop {
-  width: 300px;
-  padding: 14px;
-  z-index: 70;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.update-pop-title {
-  font-size: 13px;
-  font-variation-settings: "wdth" 100, "wght" 700;
-}
-
-.update-pop-text {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--text-2);
-  text-wrap: pretty;
-}
-
-.update-pop-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-/* Status-bar chips: the language, and bandwidth + disk. Their details open in a popover */
-.status-chip {
-  height: 22px;
-  padding: 0 9px 0 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 11.5px;
-  font-weight: 650;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  cursor: pointer;
-  transition: border-color var(--dur-micro) var(--ease-out);
-}
-
-.status-chip:hover,
-.status-chip[data-state="open"] {
-  border-color: var(--text-3);
-}
-
-.status-chip-icon {
-  position: relative;
-  width: 30px;
-  padding: 0;
-}
-
-/* Game Mode is holding the downloads back: the chip takes the accent, like the active tab */
-.status-chip[data-accent="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-
-/* A bandwidth limit is on */
-.status-chip-mark {
-  position: absolute;
-  top: 3px;
-  right: 6px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-  outline: 1.5px solid var(--surface-2);
-}
-
-.lang-pop {
-  width: 260px;
-  padding: 8px;
-  z-index: 70;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.lang-pop-title {
-  padding: 4px 8px 6px;
-  font-size: 12.5px;
-  font-variation-settings: "wdth" 100, "wght" 700;
-}
-
-.lang-pop-row {
-  width: 100%;
-  height: 34px;
-  padding: 0 8px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  text-align: left;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.lang-pop-row:hover {
-  background: var(--surface-2);
-}
-
-.lang-pop-code {
-  width: 22px;
-  font-size: 11px;
-  color: var(--text-3);
-}
-
-.lang-pop-check {
-  color: var(--accent-text);
-  opacity: 0;
-}
-
-.lang-pop-row[data-selected="true"] .lang-pop-check {
-  opacity: 1;
-}
-
-.lang-pop-row[data-selected="true"] .lang-pop-code {
-  color: var(--accent-text);
-}
-
-.lang-tag {
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 4px;
-  display: inline-flex;
-  align-items: center;
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.lang-pop-foot {
-  margin-top: 4px;
-  padding: 10px 8px 4px;
-  border-top: 1px solid var(--line);
-}
-
-.res-pop {
-  width: 310px;
-  padding: 14px;
-  z-index: 70;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.res-pop-title {
-  font-size: 12.5px;
-  font-variation-settings: "wdth" 100, "wght" 700;
-}
-
-.res-pop-game {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--accent-text);
-}
-
-.res-pop-disk {
-  margin-top: 4px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-2);
-}
-
-.res-pop-disk-value {
-  margin-left: auto;
-  color: var(--text);
-  font-weight: 650;
-}
-
-/* macOS: the native window buttons sit at the top left, so the brand moves past them */
-.notch-header-shell[data-platform="macos"] .brand-corner-pill {
-  left: 84px;
-}
-
-/* Linux: invisible borders that resize the frameless window (see ResizeEdges) */
-.resize-edge {
-  position: fixed;
-  z-index: 100;
-}
-.resize-n,
-.resize-s {
-  left: 10px;
-  right: 10px;
-  height: 5px;
-  cursor: ns-resize;
-}
-.resize-n {
-  top: 0;
-}
-.resize-s {
-  bottom: 0;
-}
-.resize-e,
-.resize-w {
-  top: 10px;
-  bottom: 10px;
-  width: 5px;
-  cursor: ew-resize;
-}
-.resize-e {
-  right: 0;
-}
-.resize-w {
-  left: 0;
-}
-.resize-ne,
-.resize-nw,
-.resize-se,
-.resize-sw {
-  width: 10px;
-  height: 10px;
-}
-.resize-ne {
-  top: 0;
-  right: 0;
-  cursor: nesw-resize;
-}
-.resize-nw {
-  top: 0;
-  left: 0;
-  cursor: nwse-resize;
-}
-.resize-se {
-  bottom: 0;
-  right: 0;
-  cursor: nwse-resize;
-}
-.resize-sw {
-  bottom: 0;
-  left: 0;
-  cursor: nesw-resize;
+/* One focus ring: the edge keeps its color under the 2 px ring */
+.op-input:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }

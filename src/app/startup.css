@@ -1,0 +1,59 @@
+/* Degraded start: in the page flow, under the header, so it never covers a control. */
+.startup-notice {
+  position: relative;
+  z-index: 21;
+  flex-shrink: 0;
+  width: min(940px, calc(100% - 48px));
+  margin: 6px auto 0;
+  padding: 10px 10px 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-panel);
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: 1.4;
+}
+/* The mark sits on the first line of the message, not in the middle of a three-line block. */
+.startup-notice > svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.startup-notice-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.startup-notice-text small {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-meta);
+  overflow-wrap: anywhere;
+}
+.startup-notice-close {
+  flex: none;
+  width: var(--icon-btn);
+  height: var(--icon-btn);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.startup-notice-close:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.startup-notice-close:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}

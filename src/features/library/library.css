@@ -1,0 +1,412 @@
+/* Biblioteca. Colors only from tokens; no shadows; selection changes color, never the box. */
+
+.lib-tab {
+  height: 100%;
+  overflow-y: auto;
+  padding: 18px 24px 24px;
+  position: relative;
+  z-index: 2;
+}
+
+/* Two fixed columns: the details column is always there, so selecting never reflows the list.
+   At 200% zoom or a narrow window they stack. */
+.lib-grid {
+  max-width: 1020px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 370px);
+  gap: 16px;
+  align-items: start;
+}
+.lib-list-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.op-panel.lib-search {
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.lib-search-field {
+  position: relative;
+  flex: 1;
+  min-width: 200px;
+}
+.lib-search-field > svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  pointer-events: none;
+}
+.lib-search-field .op-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px 0 32px;
+  font-size: var(--fs-md);
+}
+.lib-search-field .op-input:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* The selection bar sits on its own surface: the shader never runs behind its text. */
+.lib-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 6px 6px 6px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+.lib-count {
+  margin-left: auto;
+  padding-right: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.lib-list {
+  display: flex;
+  flex-direction: column;
+  /* useHeldRow does it, the same way in every engine and with the windowed rows too. */
+  overflow-anchor: none;
+}
+
+/* A row */
+.op-panel.lib-row {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  contain: layout paint;
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+.op-panel.lib-row:hover {
+  border-color: var(--text-3);
+}
+.op-panel.lib-row[aria-selected="true"] {
+  border-color: var(--accent);
+}
+.op-panel.lib-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.lib-row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.lib-grip {
+  display: inline-flex;
+  color: var(--text-3);
+  cursor: grab;
+  flex-shrink: 0;
+}
+.lib-row[data-missing] .lib-grip {
+  cursor: default;
+}
+.lib-thumb {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-3);
+}
+.lib-thumb > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lib-text {
+  flex: 1;
+  min-width: 0;
+}
+.lib-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lib-new {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lib-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--fw-action);
+  font-size: var(--fs-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-badge {
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}
+.lib-meta {
+  display: flex;
+  min-width: 0;
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.lib-origin {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Every separator in the same face and spacing, whatever the value beside it. */
+.lib-sep {
+  font-family: var(--font-sans);
+  margin: 0 6px;
+  color: var(--text-3);
+}
+.lib-issue {
+  flex-shrink: 0;
+  color: var(--warn);
+}
+.lib-wave {
+  height: 36px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  padding: 2px 6px;
+}
+.lib-wave > div {
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* A missing file: the surface stays opaque (the shader never shows through); only the content
+   fades, and the reason keeps full contrast. */
+.lib-row[data-missing] :is(.lib-thumb, .lib-title, .lib-badge, .lib-origin, .lib-wave, .lib-grip) {
+  opacity: 0.55;
+}
+
+.lib-more {
+  align-self: center;
+  margin-top: 8px;
+}
+
+/* States of the list */
+.op-panel.lib-state {
+  padding: 48px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: var(--fs-md);
+}
+.lib-state > strong {
+  color: var(--text);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-strong);
+}
+.lib-state[data-tone="warn"] {
+  border-color: var(--warn);
+}
+.lib-state[data-tone="warn"] > strong {
+  color: var(--warn);
+}
+.lib-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lib-skeleton > .op-skeleton {
+  height: 68px;
+  border-radius: var(--radius-panel);
+}
+
+/* Details column */
+.op-panel.lib-detail {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 135px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lib-detail-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* A short window scrolls the details; it never squeezes what is in them. */
+.lib-detail-body > * {
+  flex-shrink: 0;
+}
+.lib-detail-title {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-strong);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.lib-detail-issue,
+.lib-detail-hint {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.lib-detail-issue {
+  color: var(--warn);
+}
+.lib-detail-placeholder {
+  padding: 16px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.lib-facts {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  row-gap: 5px;
+  column-gap: 8px;
+}
+.lib-facts dt {
+  color: var(--text-3);
+  font-family: var(--font-sans);
+}
+.lib-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.lib-spectrum {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lib-spectrum > img {
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.lib-note-warn {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  font-size: var(--fs-sm);
+}
+.lib-path {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  word-break: break-all;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.lib-repair {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.lib-repair-list {
+  max-height: 95px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+/* The actions stay at the foot of the panel, always in view. */
+.lib-detail-actions {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding: 10px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lib-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.lib-detail-error {
+  font-size: var(--fs-sm);
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+.lib-delete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.lib-delete-question {
+  font-size: var(--fs-sm);
+  color: var(--warn);
+}
+
+@media (max-width: 860px) {
+  .lib-tab {
+    padding: 12px;
+  }
+  .lib-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The details come first: after a long virtual list they would be out of reach. */
+  .op-panel.lib-detail {
+    position: static;
+    max-height: none;
+    order: -1;
+  }
+  .lib-detail-placeholder {
+    display: none;
+  }
+  .lib-detail-body {
+    overflow: visible;
+  }
+}

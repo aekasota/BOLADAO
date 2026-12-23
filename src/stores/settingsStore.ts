@@ -1,5 +1,14 @@
 import { create } from "zustand";
-import { api, AppSettings, fallbackSettings, Preset } from "../lib/ipc";
+import { api, AppSettings, fallbackSettings, MediaMode, Preset } from "../lib/ipc";
+
+/**
+ * The folder a new download goes to today. A preset keeps the folder from when it was saved;
+ * the current folders in Settings (or an active platform rule) win, as in the Download tab.
+ */
+export function rootFor(settings: AppSettings, mode: MediaMode, platform?: string) {
+  const rule = settings.platform_rules.find((r) => r.enabled && r.platform === platform);
+  return rule?.custom_root || (mode === "audio" ? settings.music_root : settings.video_root);
+}
 
 interface SettingsState {
   settings: AppSettings;
@@ -19,6 +28,8 @@ function applyDomTheme(s: AppSettings) {
   );
 }
 
+let writes = Promise.resolve();
+
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   settings: fallbackSettings(),
   presets: [],
@@ -34,7 +45,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const next: AppSettings = { ...get().settings, ...patch };
     applyDomTheme(next);
     set({ settings: next });
-    await api.saveSettings(next);
+    const write = writes.then(() => api.saveSettings(patch));
+    writes = write.catch(() => undefined);
+    try {
+      await write;
+    } catch (error) {
+      if (get().settings === next) await get().loadSettings();
+      throw error;
+    }
   },
 
   refreshPresets: async () => {

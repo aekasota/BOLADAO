@@ -12,10 +12,7 @@ use crate::installer::{
     InstallerDefaults, LaunchMode,
 };
 use crate::job::Job;
-use crate::library::{
-    analyze_completed_file, generate_spectrogram_and_cutoff, LibraryEntry, LibraryQuery,
-    LibraryStore,
-};
+use crate::library::{generate_spectrogram_and_cutoff, LibraryEntry, LibraryQuery, LibraryStore};
 use crate::limiter::{BandwidthLimiter, BandwidthProfile, LimiterStatsPayload};
 use crate::paths::{
     app_config_dir, app_local_dir, free_disk_bytes, open_file_default, open_url_default,
@@ -25,16 +22,18 @@ use crate::probe::{PlaylistEntryPreview, ProbeResult, ProbeScope, ProbeService};
 use crate::queue::{EnqueueOutcome, EnqueueRequest, QueueManager};
 use crate::settings::{save_settings_to_disk, AppSettings};
 use crate::spec::{builtin_presets, DownloadSpec, Preset};
-use crate::winproc::{list_running_exe_names, JobGroup, ProcessPriority};
-use crate::workshop::run_workshop_pipeline;
+use crate::winproc::list_running_exe_names;
 use chrono::Utc;
 use parking_lot::RwLock;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use uuid::Uuid;
 
+pub mod startup;
+
 pub struct AppState {
+    pub mobile: crate::mobile::Mobile,
     pub bins: Arc<BinManager>,
     pub probe: Arc<ProbeService>,
     pub limiter: Arc<BandwidthLimiter>,
@@ -124,14 +123,22 @@ pub fn get_pending_update() -> Option<AppUpdateInfo> {
 }
 
 /// Installs the pending update and restarts. Running downloads are killed with the old process and
-/// resume from their partial files after the restart.
+/// resume from their partial files after the restart. Reading, verifying and unpacking the package
+/// (up to ~150 MB) runs off the main thread, so the window keeps responding meanwhile.
 #[tauri::command]
-pub fn apply_update_now(app: AppHandle) -> Result<(), String> {
-    if crate::updater::apply_pending(true)? {
+pub async fn apply_update_now(app: AppHandle) -> Result<(), String> {
+    let installed = tauri::async_runtime::spawn_blocking(|| crate::updater::apply_pending(true))
+        .await
+        .map_err(|e| e.to_string())??;
+    if installed {
         app.exit(0);
         Ok(())
     } else {
-        Err(tr!("Nenhuma atualização pronta para instalar.", "No update ready to install.", "No hay ninguna actualización lista para instalar."))
+        Err(tr!(
+            "Nenhuma atualização pronta para instalar.",
+            "No update ready to install.",
+            "No hay ninguna actualización lista para instalar."
+        ))
     }
 }
 
@@ -185,141 +192,259 @@ pub async fn probe(
 }
 
 #[tauri::command]
-pub fn preview_path_cmd(
-    root_dir: PathBuf,
-    template: String,
-    sample: PathPreviewSample,
-) -> String {
+pub fn preview_path_cmd(root_dir: PathBuf, template: String, sample: PathPreviewSample) -> String {
     preview_output_path(&root_dir, &template, &sample)
         .to_string_lossy()
         .into_owned()
 }
 
+/// A network drive can take seconds to answer.
 #[tauri::command]
-pub fn get_free_disk_space_cmd(path: PathBuf) -> Option<u64> {
-    free_disk_bytes(&path)
+pub async fn get_free_disk_space_cmd(path: PathBuf) -> Option<u64> {
+    tauri::async_runtime::spawn_blocking(move || free_disk_bytes(&path))
+        .await
+        .ok()
+        .flatten()
+}
+
+/// Queue work runs on the blocking pool: as a sync command it would hold the window while SQLite
+/// writes, the Library is searched for duplicates or a canceled job's folder is deleted.
+async fn off_main<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|_| {
+            tr!(
+                "A operação foi interrompida. Tente de novo.",
+                "The operation was interrupted. Try again.",
+                "La operación se interrumpió. Inténtalo de nuevo."
+            )
+        })?
 }
 
 #[tauri::command]
-pub fn enqueue(state: State<'_, AppState>, req: EnqueueRequest) -> Result<EnqueueOutcome, String> {
-    // Remember last choice per platform (Section 5)
-    if let Ok(cls) = classify_url(&req.url) {
-        let mut cfg = state.settings.write();
-        cfg.last_spec_by_platform
-            .insert(cls.platform_id, req.spec.clone());
-        let root = req.spec.output_root.clone();
-        if !cfg.recent_folders.contains(&root) {
-            cfg.recent_folders.insert(0, root);
-            cfg.recent_folders.truncate(8);
+pub async fn enqueue(
+    state: State<'_, AppState>,
+    mut req: EnqueueRequest,
+) -> Result<EnqueueOutcome, String> {
+    req.spec.normalize_download();
+    state.mobile.validate(&req.delivery)?;
+    let (settings, queue) = (state.settings.clone(), state.queue.clone());
+    off_main(move || {
+        // Remember last choice per platform
+        if let Ok(cls) = classify_url(&req.url) {
+            let mut cfg = settings.write();
+            let mut remembered = req.spec.clone();
+            remembered.edits = None;
+            cfg.last_spec_by_platform
+                .insert(cls.platform_id, remembered);
+            let root = req.spec.output_root.clone();
+            if !cfg.recent_folders.contains(&root) {
+                cfg.recent_folders.insert(0, root);
+                cfg.recent_folders.truncate(8);
+            }
+            let _ = save_settings_to_disk(&cfg);
         }
-        let _ = save_settings_to_disk(&cfg);
-    }
-    state.queue.enqueue_single(req)
+        queue.enqueue_single(req)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn enqueue_batch(
+pub async fn enqueue_batch(
     state: State<'_, AppState>,
     urls: Vec<String>,
     spec: DownloadSpec,
     high_priority: bool,
+    at: Option<i64>,
+    names: Option<Vec<String>>,
+    delivery: Option<crate::mobile::Delivery>,
 ) -> Result<Vec<Job>, String> {
+    state.mobile.validate(&delivery)?;
     let mut created = Vec::new();
-    for u in urls {
-        let outcome = state.queue.enqueue_single(EnqueueRequest {
-            url: u,
-            title: None,
-            channel_or_artist: None,
-            thumb_url: None,
-            duration_s: None,
-            estimated_bytes: None,
-            extractor_key: None,
-            spec: spec.clone(),
-            high_priority,
-            force_duplicate: true,
-            group_id: None,
-            group_title: None,
-            playlist_index: None,
-        })?;
-        if let EnqueueOutcome::Enqueued { mut jobs } = outcome {
-            created.append(&mut jobs);
-        }
+    if names.as_ref().is_some_and(|v| v.len() != urls.len()) {
+        return Err("names".into());
     }
-    Ok(created)
+    for (i, u) in urls.into_iter().enumerate() {
+        let mut spec = spec.clone();
+        if let Some(name) = names.as_ref().and_then(|v| v.get(i)) {
+            spec.edits.get_or_insert_with(Default::default).name =
+                crate::paths::sanitize_windows_component(name)
+                    .chars()
+                    .take(120)
+                    .collect();
+        }
+        created.push((
+            uuid::Uuid::new_v4(),
+            EnqueueRequest {
+                at,
+                delivery: delivery.clone(),
+                url: u,
+                title: None,
+                channel_or_artist: None,
+                thumb_url: None,
+                duration_s: None,
+                estimated_bytes: None,
+                extractor_key: None,
+                spec: spec.clone(),
+                high_priority,
+                force_duplicate: true,
+                group_id: None,
+                collection_url: None,
+                group_title: None,
+                playlist_index: None,
+            },
+        ));
+    }
+    let queue = state.queue.clone();
+    off_main(move || {
+        queue
+            .enqueue_selection(created, None, true)
+            .map(|(_, jobs)| jobs)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn enqueue_playlist(
+pub async fn enqueue_selection(
+    state: State<'_, AppState>,
+    requests: Vec<EnqueueRequest>,
+    reviewed: Option<Vec<usize>>,
+    skip_existing: bool,
+) -> Result<serde_json::Value, String> {
+    if requests.is_empty() || requests.len() > 1000 {
+        return Err("size".into());
+    }
+    let mut prepared = Vec::with_capacity(requests.len());
+    for mut req in requests {
+        state.mobile.validate(&req.delivery)?;
+        req.spec.normalize_download();
+        prepared.push((Uuid::new_v4(), req));
+    }
+    let queue = state.queue.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (duplicates, jobs) = queue.enqueue_selection(prepared, reviewed, skip_existing)?;
+        Ok(serde_json::json!({"duplicates":duplicates,"added":jobs.len()}))
+    })
+    .await
+    .map_err(|_| "worker".to_string())?
+}
+
+#[tauri::command]
+pub async fn enqueue_playlist(
     state: State<'_, AppState>,
     playlist_title: String,
     platform_url: String,
     items: Vec<PlaylistEntryPreview>,
     spec: DownloadSpec,
     high_priority: bool,
+    at: Option<i64>,
+    names: Option<Vec<String>>,
+    delivery: Option<crate::mobile::Delivery>,
 ) -> Result<Vec<Job>, String> {
-    state
-        .queue
-        .enqueue_playlist_items(playlist_title, platform_url, items, spec, high_priority)
+    state.mobile.validate(&delivery)?;
+    let queue = state.queue.clone();
+    let jobs = off_main(move || {
+        queue.enqueue_playlist_items(
+            playlist_title,
+            platform_url,
+            items,
+            spec,
+            at,
+            names,
+            delivery,
+            high_priority,
+        )
+    })
+    .await?;
+    state.queue.cache_covers(&jobs);
+    Ok(jobs)
+}
+
+/// Off the main thread: copying and serializing hundreds of jobs there held every other
+/// command of the window, the settings read included (F9: 112 ms with a 200-link batch).
+#[tauri::command]
+pub async fn get_queue(state: State<'_, AppState>) -> Result<Vec<Job>, String> {
+    let queue = state.queue.clone();
+    off_main(move || Ok(queue.public_snapshot())).await
+}
+#[tauri::command]
+pub fn job_log(state: State<'_, AppState>, id: Uuid) -> Vec<String> {
+    state.queue.job_log(id)
 }
 
 #[tauri::command]
-pub fn get_queue(state: State<'_, AppState>) -> Vec<Job> {
-    state.queue.snapshot()
+pub async fn pause(state: State<'_, AppState>, id: Uuid) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.try_pause_job(id)).await
 }
 
 #[tauri::command]
-pub fn pause(state: State<'_, AppState>, id: Uuid) {
-    state.queue.pause_job(id);
+pub async fn resume(state: State<'_, AppState>, id: Uuid) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.try_resume_job(id)).await
 }
 
 #[tauri::command]
-pub fn resume(state: State<'_, AppState>, id: Uuid) {
-    state.queue.resume_job(id);
+pub async fn cancel(state: State<'_, AppState>, id: Uuid) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.try_cancel_job(id)).await
 }
 
 #[tauri::command]
-pub fn cancel(state: State<'_, AppState>, id: Uuid) {
-    state.queue.cancel_job(id);
+pub async fn retry(state: State<'_, AppState>, id: Uuid) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.retry_job(id)).await
+}
+
+/// "Try on the CPU" for a job whose GPU video encoder failed.
+#[tauri::command]
+pub async fn retry_job_on_cpu(state: State<'_, AppState>, id: Uuid) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.retry_job_on_cpu(id)).await
 }
 
 #[tauri::command]
-pub fn retry(state: State<'_, AppState>, id: Uuid) {
-    state.queue.retry_job(id);
+pub async fn remove_jobs_cmd(state: State<'_, AppState>, ids: Vec<Uuid>) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.remove_jobs(&ids)).await
 }
 
 #[tauri::command]
-pub fn remove_jobs_cmd(state: State<'_, AppState>, ids: Vec<Uuid>) {
-    state.queue.remove_jobs(&ids);
+pub async fn pause_group_cmd(state: State<'_, AppState>, group_id: Uuid) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.pause_group(group_id)).await
 }
 
 #[tauri::command]
-pub fn pause_group_cmd(state: State<'_, AppState>, group_id: Uuid) {
-    state.queue.pause_group(group_id);
+pub async fn resume_group_cmd(state: State<'_, AppState>, group_id: Uuid) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.resume_group(group_id)).await
 }
 
 #[tauri::command]
-pub fn resume_group_cmd(state: State<'_, AppState>, group_id: Uuid) {
-    state.queue.resume_group(group_id);
+pub async fn pause_all_cmd(state: State<'_, AppState>) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.pause_all()).await
 }
 
 #[tauri::command]
-pub fn pause_all_cmd(state: State<'_, AppState>) {
-    state.queue.pause_all();
+pub async fn resume_all_cmd(state: State<'_, AppState>) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.resume_all()).await
 }
 
 #[tauri::command]
-pub fn resume_all_cmd(state: State<'_, AppState>) {
-    state.queue.resume_all();
+pub async fn clear_completed_cmd(state: State<'_, AppState>) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.clear_completed()).await
 }
 
 #[tauri::command]
-pub fn clear_completed_cmd(state: State<'_, AppState>) {
-    state.queue.clear_completed();
-}
-
-#[tauri::command]
-pub fn reorder(state: State<'_, AppState>, ordered_ids: Vec<Uuid>) {
-    state.queue.reorder_jobs(&ordered_ids);
+pub async fn reorder(state: State<'_, AppState>, ordered_ids: Vec<Uuid>) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.reorder_jobs(&ordered_ids)).await
 }
 
 #[tauri::command]
@@ -362,9 +487,11 @@ pub fn get_gamemode_status(state: State<'_, AppState>) -> GameModeStatus {
 
 #[tauri::command]
 pub fn set_gamemode_override(
+    app: AppHandle,
     state: State<'_, AppState>,
     override_mode: GameModeOverride,
 ) -> Result<GameModeStatus, String> {
+    use tauri::Emitter;
     let (auto_en, exes, g_prof, g_bps) = {
         let mut cfg = state.settings.write();
         cfg.game_mode_override = override_mode;
@@ -381,47 +508,117 @@ pub fn set_gamemode_override(
             .limiter
             .set_game_mode_active(changed.active, g_prof, g_bps);
         state.queue.wake_scheduler();
+        // The detector only announces what it changes itself: the chip, the tray and the other
+        // windows learn about this change from the same event.
+        let _ = app.emit("gamemode:changed", &changed);
         return Ok(changed);
     }
     Ok(state.gamemode.status())
 }
 
 #[tauri::command]
-pub fn list_running_processes_cmd() -> Vec<String> {
-    list_running_exe_names()
+pub async fn list_running_processes_cmd() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(list_running_exe_names)
+        .await
+        .unwrap_or_default()
 }
 
+/// A command saved by an older version is masked again on the way out: passwords, two-factor
+/// codes and private query parameters never reach the screen (W2-m1).
+fn redact_saved_command(command: &str) -> Option<String> {
+    let tokens = crate::args::split_extra_args(command).ok()?;
+    let (exe, args) = tokens.split_first()?;
+    let args: Vec<std::ffi::OsString> = args.iter().map(Into::into).collect();
+    Some(crate::args::format_equivalent_command(
+        std::path::Path::new(exe),
+        &args,
+        true,
+    ))
+}
+
+#[test]
+fn saved_commands_are_masked_again_when_read() {
+    let saved = r#""C:\Program Files\Boladão\yt-dlp.exe" -pSEGREDO --twofactor 123456 --password=abc "https://www.youtube.com/watch?v=dQw4w9WgXcQ&token=xyz""#;
+    let shown = redact_saved_command(saved).unwrap();
+    for secret in ["SEGREDO", "123456", "abc", "token", "xyz"] {
+        assert!(!shown.contains(secret), "{secret}: {shown}");
+    }
+    assert!(shown.contains("watch?v=dQw4w9WgXcQ"), "{shown}");
+    assert!(
+        shown.starts_with("\"C:\\Program Files\\Boladão\\yt-dlp.exe\""),
+        "{shown}"
+    );
+    assert_eq!(
+        redact_saved_command(&shown).as_deref(),
+        Some(shown.as_str())
+    );
+    assert!(redact_saved_command("yt-dlp \"unclosed").is_none());
+}
+
+/// The Library lookup reads SQLite: off the main thread (N7).
 #[tauri::command]
-pub fn equivalent_command(state: State<'_, AppState>, job_id: Uuid) -> Result<String, String> {
-    if let Some(j) = state.queue.get_job(job_id) {
-        if !j.equivalent_cmd.is_empty() {
-            return Ok(j.equivalent_cmd);
+pub async fn equivalent_command(
+    state: State<'_, AppState>,
+    job_id: Uuid,
+) -> Result<String, String> {
+    let (queue, library) = (state.queue.clone(), state.library.clone());
+    off_main(move || {
+        let saved = queue
+            .get_job(job_id)
+            .map(|j| j.equivalent_cmd)
+            .filter(|c| !c.is_empty())
+            .or_else(|| library.get_by_id(job_id).map(|e| e.equivalent_cmd));
+        if let Some(shown) = saved.as_deref().and_then(redact_saved_command) {
+            return Ok(shown);
         }
-    }
-    if let Some(entry) = state.library.get_by_id(job_id) {
-        return Ok(entry.equivalent_cmd);
-    }
-    Err(tr!("Comando equivalente ainda não disponível.", "Equivalent command not available yet.", "El comando equivalente aún no está disponible."))
+        Err(tr!(
+            "Comando equivalente ainda não disponível.",
+            "Equivalent command not available yet.",
+            "El comando equivalente aún no está disponible."
+        ))
+    })
+    .await
+}
+
+/// The system's file association and the shell can hold the caller for a while.
+#[tauri::command]
+pub async fn open_file(state: State<'_, AppState>, path: PathBuf) -> Result<(), String> {
+    let (queue, library) = (state.queue.clone(), state.library.clone());
+    off_main(move || {
+        if !path.is_absolute()
+            || !crate::mobile::is_media(&path)
+            || !std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file())
+            || !(queue.owns_output(&path)
+                || crate::studio::openable(&path)
+                || library.owns_path(&path))
+        {
+            return Err(tr!(
+                "Mídia indisponível. Confira a localização na Biblioteca.",
+                "Media unavailable. Check its location in the Library.",
+                "Medio no disponible. Revisa su ubicación en la Biblioteca."
+            ));
+        }
+        open_file_default(&path)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn open_file(path: PathBuf) -> Result<(), String> {
-    open_file_default(&path)
+pub async fn reveal_in_explorer_cmd(path: PathBuf) -> Result<(), String> {
+    off_main(move || reveal_in_explorer(&path)).await
 }
 
 #[tauri::command]
-pub fn reveal_in_explorer_cmd(path: PathBuf) -> Result<(), String> {
-    reveal_in_explorer(&path)
-}
-
-#[tauri::command]
-pub fn open_data_folder_cmd(which: String) -> Result<(), String> {
-    let dir = if which == "local" {
-        app_local_dir()
-    } else {
-        app_config_dir()
-    };
-    reveal_in_explorer(&dir)
+pub async fn open_data_folder_cmd(which: String) -> Result<(), String> {
+    off_main(move || {
+        let dir = if which == "local" {
+            app_local_dir()
+        } else {
+            app_config_dir()
+        };
+        reveal_in_explorer(&dir)
+    })
+    .await
 }
 
 /// Starts a native drag of the file out of the app window into the file manager, a DAW or a
@@ -429,7 +626,11 @@ pub fn open_data_folder_cmd(which: String) -> Result<(), String> {
 #[tauri::command]
 pub fn start_file_drag(window: WebviewWindow, path: PathBuf) -> Result<(), String> {
     if !path.exists() {
-        return Err(tr!("Arquivo não encontrado para arrastar.", "File not found to drag.", "No se encontró el archivo para arrastrar."));
+        return Err(tr!(
+            "Arquivo não encontrado para arrastar.",
+            "File not found to drag.",
+            "No se encontró el archivo para arrastrar."
+        ));
     }
     // Use tiny 1x1 valid PNG drag preview icon
     const DRAG_PNG: &[u8] = &[
@@ -463,27 +664,43 @@ pub fn get_settings(state: State<'_, AppState>) -> AppSettings {
 pub fn save_settings(
     app: AppHandle,
     state: State<'_, AppState>,
-    mut settings: AppSettings,
+    settings: serde_json::Map<String, serde_json::Value>,
 ) -> Result<(), String> {
-    {
-        // Speed peaks are measured here; the window's copy of them may be older.
-        let current = state.settings.read();
-        settings.daily_peaks = current.daily_peaks.clone();
-        settings.peak_7d_bps = current.peak_7d_bps;
+    let mut current = state.settings.write();
+    let mut merged = serde_json::to_value(&*current).map_err(|e| e.to_string())?;
+    for (key, value) in settings {
+        if key != "daily_peaks" && key != "peak_7d_bps" && merged.get(&key).is_some() {
+            merged[key] = value;
+        }
     }
+    let mut settings: AppSettings = serde_json::from_value(merged).map_err(|e| e.to_string())?;
+    settings.global_concurrency = settings.global_concurrency.clamp(1, 6);
     save_settings_to_disk(&settings)?;
-    if settings.language != state.settings.read().language {
-        crate::i18n::apply(settings.language);
-        crate::refresh_tray_texts(&app);
-    }
+    let before = std::mem::replace(&mut *current, settings.clone());
+    drop(current);
+    settings_applied(&app, &before, &settings);
     state.limiter.apply_profile(
         settings.bandwidth_profile,
         Some(settings.custom_limit_bps),
         Some(settings.light_limit_bps),
     );
-    *state.settings.write() = settings;
     state.queue.wake_scheduler();
     Ok(())
+}
+
+/// What a saved change of settings means outside the settings themselves: the language of the
+/// native texts and the window's background. Shared by Settings and by restoring a backup.
+pub(crate) fn settings_applied(app: &AppHandle, before: &AppSettings, after: &AppSettings) {
+    if before.language != after.language {
+        crate::i18n::apply(after.language);
+        crate::refresh_tray_texts(app);
+    }
+    if before.theme != after.theme {
+        let [r, g, b] = after.theme.background();
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.set_background_color(Some(tauri::window::Color(r, g, b, 255)));
+        }
+    }
 }
 
 #[tauri::command]
@@ -521,14 +738,20 @@ pub fn delete_custom_preset(state: State<'_, AppState>, preset_id: String) -> Re
     save_settings_to_disk(&cfg)
 }
 
-// Accounts & Cookies (Section 12)
+// Accounts & Cookies
 // IMPORTANT: Must be `async fn` on Windows so WebviewWindowBuilder::build() and cookies_for_url()
 // execute off the Win32 main UI thread and never deadlock the WebView2 message pump!
 #[tauri::command]
 pub async fn login_platform(app: AppHandle, platform_id: String) -> Result<String, String> {
     tokio::task::spawn_blocking(move || open_isolated_login_window(&app, &platform_id))
         .await
-        .map_err(|e| tr!("Erro abrindo janela de login: {e}", "Error opening the sign-in window: {e}", "Error al abrir la ventana de inicio de sesión: {e}"))?
+        .map_err(|e| {
+            tr!(
+                "Erro ao abrir a janela de login: {e}",
+                "Error opening the sign-in window: {e}",
+                "Error al abrir la ventana de inicio de sesión: {e}"
+            )
+        })?
 }
 
 #[tauri::command]
@@ -539,11 +762,46 @@ pub async fn finish_login_platform(
 ) -> Result<ConnectedAccount, String> {
     let acc = tokio::task::spawn_blocking(move || harvest_login_window_cookies(&app, &platform_id))
         .await
-        .map_err(|e| tr!("Erro lendo cookies: {e}", "Error reading cookies: {e}", "Error al leer las cookies: {e}"))??;
+        .map_err(|e| {
+            tr!(
+                "Erro ao ler os cookies: {e}",
+                "Error reading cookies: {e}",
+                "Error al leer las cookies: {e}"
+            )
+        })??;
     let mut cfg = state.settings.write();
     cfg.accounts.insert(acc.platform_id.clone(), acc.clone());
     save_settings_to_disk(&cfg)?;
     Ok(acc)
+}
+
+/// The account Firefox's cookies stand for. The platform is checked before it becomes a key.
+fn firefox_account(platform_id: &str) -> Result<ConnectedAccount, String> {
+    let key = crate::cookies::known_key(platform_id)?;
+    Ok(ConnectedAccount {
+        platform_id: key.to_owned(),
+        auth_kind: AccountAuthKind::FirefoxBrowser,
+        connected_at: Utc::now(),
+        earliest_expiry_ts: None,
+        cookie_count: 0,
+    })
+}
+
+#[test]
+fn firefox_cookies_only_for_a_known_platform() {
+    assert_eq!(
+        firefox_account("youtube_music").unwrap().platform_id,
+        "youtube"
+    );
+    for bad in [
+        "",
+        "../../settings",
+        "C:\\x",
+        "youtube/../x",
+        "plataforma-inventada",
+    ] {
+        assert!(firefox_account(bad).is_err(), "{bad}");
+    }
 }
 
 #[tauri::command]
@@ -551,31 +809,20 @@ pub fn connect_firefox_cookies(
     state: State<'_, AppState>,
     platform_id: String,
 ) -> Result<ConnectedAccount, String> {
-    let key = if platform_id == "youtube_music" {
-        "youtube".to_string()
-    } else {
-        platform_id
-    };
-    let acc = ConnectedAccount {
-        platform_id: key.clone(),
-        auth_kind: AccountAuthKind::FirefoxBrowser,
-        connected_at: Utc::now(),
-        earliest_expiry_ts: None,
-        cookie_count: 0,
-    };
+    let acc = firefox_account(&platform_id)?;
     let mut cfg = state.settings.write();
-    cfg.accounts.insert(key, acc.clone());
+    cfg.accounts.insert(acc.platform_id.clone(), acc.clone());
     save_settings_to_disk(&cfg)?;
     Ok(acc)
 }
 
 #[tauri::command]
-pub fn import_cookies_file_cmd(
+pub async fn import_cookies_file_cmd(
     state: State<'_, AppState>,
     platform_id: String,
     file_path: PathBuf,
 ) -> Result<ConnectedAccount, String> {
-    let acc = import_cookies_txt_file(&platform_id, &file_path)?;
+    let acc = off_main(move || import_cookies_txt_file(&platform_id, &file_path)).await?;
     let mut cfg = state.settings.write();
     cfg.accounts.insert(acc.platform_id.clone(), acc.clone());
     save_settings_to_disk(&cfg)?;
@@ -603,22 +850,114 @@ pub async fn logout_platform(
     save_settings_to_disk(&cfg)
 }
 
-// Library & Standalone Workshop (Sections 8 & 14.4)
+/// The files a failed Workshop step kept go to the destination as they are.
 #[tauri::command]
-pub fn query_library(
+pub async fn keep_original(state: State<'_, AppState>, job_id: Uuid) -> Result<(), String> {
+    state.queue.clone().keep_original(job_id).await
+}
+
+/// The files a failed Workshop step kept are deleted; the job stays failed.
+#[tauri::command]
+pub async fn discard_original(state: State<'_, AppState>, job_id: Uuid) -> Result<(), String> {
+    let queue = state.queue.clone();
+    off_main(move || queue.discard_original(job_id)).await
+}
+#[tauri::command]
+pub async fn recover_folder(
+    state: State<'_, AppState>,
+    id: Uuid,
+    folder: PathBuf,
+    selection: Option<Vec<Uuid>>,
+) -> Result<Vec<(Uuid, String)>, String> {
+    let lib = state.library.clone();
+    let apply = selection.is_some();
+    let matches = tokio::task::spawn_blocking(move || lib.recover_folder(id, folder, selection))
+        .await
+        .map_err(|_| "task")??;
+    if apply {
+        for (id, _) in &matches {
+            if let Some(entry) = state.library.get_by_id(*id) {
+                crate::library::clear_previews(*id);
+                state.queue.relink(*id, entry.primary_path);
+            }
+        }
+    }
+    Ok(matches)
+}
+#[tauri::command]
+pub async fn owned_items(
+    state: State<'_, AppState>,
+    urls: Vec<String>,
+    spec: Option<DownloadSpec>,
+) -> Result<Vec<bool>, String> {
+    let intent = spec
+        .as_ref()
+        .map(|s| crate::queue::intent(s, None))
+        .transpose()?;
+    if urls.len() > 20000 {
+        return Err("size".into());
+    }
+    let lib = state.library.clone();
+    tokio::task::spawn_blocking(move || {
+        urls.into_iter()
+            .map(|url| {
+                crate::classify::normalize_url_for_dedup(&url)
+                    .and_then(|k| {
+                        lib.find_download(&k, |entry| {
+                            intent.as_ref().is_none_or(|key| {
+                                crate::queue::intent(&entry.spec, None).is_ok_and(|v| v == *key)
+                            })
+                        })
+                    })
+                    .is_some_and(|e| e.file_exists)
+            })
+            .collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+#[tauri::command]
+pub async fn refresh_collection(
+    state: State<'_, AppState>,
+    url: String,
+    start: Option<u32>,
+) -> Result<crate::probe::CollectionPage, String> {
+    let cls = classify_url(&url).map_err(|_| "invalid")?;
+    let (cookie, lease) = prepare_cookie_source(&cls.platform_id, &state.settings.read().accounts);
+    let result = crate::probe::collection_page(
+        &cls,
+        start.unwrap_or(1),
+        &state.bins,
+        state.limiter.proxy_url(),
+        cookie,
+    )
+    .await;
+    drop(lease);
+    result
+}
+
+// Library & Standalone Workshop
+#[tauri::command]
+pub async fn query_library(
     state: State<'_, AppState>,
     query: LibraryQuery,
 ) -> Result<Vec<LibraryEntry>, String> {
-    state.library.query(&query)
+    let library = state.library.clone();
+    tokio::task::spawn_blocking(move || library.query(&query))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn delete_library_entry(
+pub async fn delete_library_entry(
     state: State<'_, AppState>,
     id: Uuid,
     delete_disk_file: bool,
 ) -> Result<(), String> {
-    state.library.delete_entry(id, delete_disk_file)
+    let library = state.library.clone();
+    tokio::task::spawn_blocking(move || library.delete_entry(id, delete_disk_file))
+        .await
+        .map_err(|_| "task")?
 }
 
 #[tauri::command]
@@ -626,61 +965,18 @@ pub async fn generate_spectrogram(
     state: State<'_, AppState>,
     id: Uuid,
 ) -> Result<LibraryEntry, String> {
-    let mut entry = state
-        .library
-        .get_by_id(id)
-        .ok_or_else(|| tr!("Item não encontrado na Biblioteca.", "Item not found in the Library.", "Elemento no encontrado en la Biblioteca."))?;
+    let mut entry = state.library.get_by_id(id).ok_or_else(|| {
+        tr!(
+            "Item não encontrado na Biblioteca.",
+            "Item not found in the Library.",
+            "Elemento no encontrado en la Biblioteca."
+        )
+    })?;
     let (spec_url, cutoff) =
         generate_spectrogram_and_cutoff(id, &entry.primary_path, &state.bins).await?;
     entry.spectrogram_url = Some(spec_url);
     entry.details.lossy_cutoff_note = cutoff;
     state.library.insert_or_update(&entry)?;
-    Ok(entry)
-}
-
-#[tauri::command]
-pub async fn run_workshop(
-    state: State<'_, AppState>,
-    entry_id: Uuid,
-    spec: DownloadSpec,
-) -> Result<LibraryEntry, String> {
-    let mut entry = state
-        .library
-        .get_by_id(entry_id)
-        .ok_or_else(|| tr!("Item não encontrado na Biblioteca.", "Item not found in the Library.", "Elemento no encontrado en la Biblioteca."))?;
-    if !entry.primary_path.is_file() {
-        return Err(tr!("O arquivo original não está mais no disco.", "The original file is no longer on disk.", "El archivo original ya no está en el disco."));
-    }
-    let jg = JobGroup::new().map_err(|e| e.to_string())?;
-    let prio = if state.gamemode.status().active {
-        ProcessPriority::Idle
-    } else {
-        ProcessPriority::BelowNormal
-    };
-
-    let outputs = run_workshop_pipeline(
-        &jg,
-        &state.bins,
-        entry.primary_path.clone(),
-        &spec,
-        prio,
-        |_st, _p| {},
-    )
-    .await?;
-
-    if let Some(first) = outputs.first() {
-        entry.primary_path = first.clone();
-        entry.extra_paths = outputs.iter().skip(1).cloned().collect();
-        let (details, wave) =
-            analyze_completed_file(entry.id, &entry.primary_path, entry.mode, &state.bins).await;
-        entry.details = details;
-        if wave.is_some() {
-            entry.waveform_url = wave;
-        }
-        entry.spectrogram_url = None;
-        entry.file_exists = entry.primary_path.is_file();
-        state.library.insert_or_update(&entry)?;
-    }
     Ok(entry)
 }
 
@@ -727,10 +1023,7 @@ pub async fn launch_installed_boladao(
 
 #[cfg(windows)]
 #[tauri::command]
-pub async fn uninstall_boladao(
-    target_dir: PathBuf,
-    remove_user_data: bool,
-) -> Result<(), String> {
+pub async fn uninstall_boladao(target_dir: PathBuf, remove_user_data: bool) -> Result<(), String> {
     run_uninstall_pipeline(target_dir, remove_user_data).await
 }
 

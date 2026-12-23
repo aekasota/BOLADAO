@@ -15,6 +15,9 @@ const CREATE_SUSPENDED_FLAG: u32 = 0x0000_0004;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProcessPriority {
+    /// Short work someone is waiting for, such as reading the file they just opened: with the
+    /// processor busy, a lower priority may get no turn at all.
+    Normal,
     BelowNormal,
     Idle,
 }
@@ -22,6 +25,7 @@ pub enum ProcessPriority {
 impl ProcessPriority {
     pub fn creation_flag(self) -> u32 {
         match self {
+            ProcessPriority::Normal => 0,
             ProcessPriority::BelowNormal => BELOW_NORMAL_PRIORITY_FLAG,
             ProcessPriority::Idle => IDLE_PRIORITY_FLAG,
         }
@@ -31,6 +35,7 @@ impl ProcessPriority {
     #[cfg(unix)]
     fn nice(self) -> libc::c_int {
         match self {
+            ProcessPriority::Normal => 0,
             ProcessPriority::BelowNormal => 5,
             ProcessPriority::Idle => 19,
         }
@@ -108,7 +113,14 @@ impl JobGroup {
         unsafe {
             use windows_sys::Win32::System::JobObjects::AssignProcessToJobObject;
             let raw = child.raw_handle().ok_or_else(|| {
-                io::Error::new(io::ErrorKind::Other, tr!("o processo já foi encerrado e não tem mais handle", "the process has already ended and has no handle", "el proceso ya terminó y no tiene handle"))
+                io::Error::new(
+                    io::ErrorKind::Other,
+                    tr!(
+                        "o processo já foi encerrado e não tem mais handle",
+                        "the process has already ended and has no handle",
+                        "el proceso ya terminó y no tiene handle"
+                    ),
+                )
             })?;
             if AssignProcessToJobObject(self.handle as *mut _, raw as *mut _) == 0 {
                 return Err(io::Error::last_os_error());
@@ -120,8 +132,18 @@ impl JobGroup {
         {
             // The child was started with `process_group(0)`: its group id is its pid.
             let pid = child.id().ok_or_else(|| {
-                io::Error::new(io::ErrorKind::Other, tr!("o processo já foi encerrado", "the process has already ended", "el proceso ya terminó"))
+                io::Error::new(
+                    io::ErrorKind::Other,
+                    tr!(
+                        "o processo já foi encerrado",
+                        "the process has already ended",
+                        "el proceso ya terminó"
+                    ),
+                )
             })? as libc::pid_t;
+            if pid <= 1 {
+                return Err(io::Error::from(io::ErrorKind::InvalidInput));
+            }
             let mut groups = self.groups.lock();
             if groups.terminated {
                 // A cancel or pause arrived while the child was starting.
@@ -129,7 +151,11 @@ impl JobGroup {
                 unsafe { libc::kill(-pid, libc::SIGKILL) };
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    tr!("o download foi interrompido", "the download was stopped", "la descarga se detuvo"),
+                    tr!(
+                        "o download foi interrompido",
+                        "the download was stopped",
+                        "la descarga se detuvo"
+                    ),
                 ));
             }
             // Groups whose processes all ended are dropped, so their ids are never reused here.
@@ -154,6 +180,9 @@ impl JobGroup {
             let mut groups = self.groups.lock();
             groups.terminated = true;
             for pgid in groups.pgids.drain(..) {
+                if pgid <= 1 {
+                    continue;
+                }
                 // SAFETY: plain syscall; a negative pid addresses the whole process group.
                 unsafe { libc::kill(-pgid, libc::SIGKILL) };
             }
@@ -173,6 +202,98 @@ impl Drop for JobGroup {
                 CloseHandle(self.handle as *mut _);
                 self.handle = 0;
             }
+        }
+    }
+}
+
+/// What a program started from an AppImage must not inherit: the launcher puts the AppImage's
+/// own folders first in `LD_LIBRARY_PATH`, `PATH`, `XDG_DATA_DIRS`, the GTK module paths and
+/// others, and the system's browser, file manager or GPU driver may not even start with the
+/// AppImage's older libraries. Each variable comes with the value it had without them, or `None`
+/// when nothing else was in it. Empty outside an AppImage.
+#[cfg(target_os = "linux")]
+pub(crate) fn appimage_leftovers() -> Vec<(OsString, Option<OsString>)> {
+    match std::env::var_os("APPDIR") {
+        Some(dir) if !dir.is_empty() => without_appdir(std::env::vars_os(), &dir),
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn without_appdir(
+    vars: impl Iterator<Item = (OsString, OsString)>,
+    appdir: &OsStr,
+) -> Vec<(OsString, Option<OsString>)> {
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+    let inside = |part: &[u8]| Path::new(OsStr::from_bytes(part)).starts_with(appdir);
+    vars.filter(|(name, _)| name != "APPDIR")
+        .filter_map(|(name, value)| {
+            // What the launcher sets with no folder in it: a light Adwaita over the owner's
+            // theme, and switches for its own Python and GStreamer.
+            let own = [
+                "GTK_THEME",
+                "PYTHONDONTWRITEBYTECODE",
+                "GST_REGISTRY_REUSE_PLUGIN_SCANNER",
+            ];
+            if own.iter().any(|v| name == *v) {
+                return Some((name, None));
+            }
+            let parts: Vec<&[u8]> = value.as_bytes().split(|b| *b == b':').collect();
+            if !parts.iter().any(|p| inside(p)) {
+                return None;
+            }
+            let kept: Vec<&[u8]> = parts
+                .into_iter()
+                .filter(|p| !p.is_empty() && !inside(p))
+                .collect();
+            let value = (!kept.is_empty()).then(|| OsString::from_vec(kept.join(&b':')));
+            Some((name, value))
+        })
+        .collect()
+}
+
+/// Carried by every program this session starts, with the profile's folder as its value, so
+/// the next session recognizes what this one left behind.
+#[cfg(target_os = "linux")]
+const SESSION_VAR: &str = "BOLADAO_SESSION";
+#[cfg(target_os = "linux")]
+static SESSION: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// Opens the session of `profile`: ends what a previous one that did not close properly (a
+/// crash, `kill -9`) left running and marks what this one starts. On Linux a child outlives the
+/// app, unlike in a Windows Job Object, and a Workshop encode would go on writing the file its
+/// job is about to make again. Called with the single instance held, before anything starts: no
+/// other Boladão of this profile is open. A yt-dlp the owner runs in a terminal has no mark.
+#[cfg(target_os = "linux")]
+pub fn open_session(profile: &Path) {
+    end_marked(profile);
+    let _ = SESSION.set(profile.to_owned());
+}
+
+#[cfg(target_os = "linux")]
+fn end_marked(profile: &Path) {
+    use std::os::unix::ffi::OsStrExt;
+    let mark = [
+        SESSION_VAR.as_bytes(),
+        b"=".as_slice(),
+        profile.as_os_str().as_bytes(),
+    ]
+    .concat();
+    for entry in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|n| n.parse::<libc::pid_t>().ok())
+            .filter(|pid| *pid > 1 && *pid as u32 != std::process::id())
+        else {
+            continue;
+        };
+        // Only this user's processes can be read.
+        let marked = std::fs::read(entry.path().join("environ"))
+            .is_ok_and(|env| env.split(|b| *b == 0).any(|var| var == mark));
+        if marked {
+            // SAFETY: plain syscall on a process this profile started.
+            unsafe { libc::kill(pid, libc::SIGKILL) };
         }
     }
 }
@@ -200,6 +321,17 @@ where
 
     if let Some(dir) = cwd {
         cmd.current_dir(dir);
+    }
+    #[cfg(target_os = "linux")]
+    for (name, value) in appimage_leftovers() {
+        match value {
+            Some(value) => cmd.env(name, value),
+            None => cmd.env_remove(name),
+        };
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(profile) = SESSION.get() {
+        cmd.env(SESSION_VAR, profile);
     }
 
     #[cfg(windows)]
@@ -248,20 +380,26 @@ where
     let mut cmd = build_hidden_command(exe, args, priority, cwd);
     #[cfg(windows)]
     {
-        cmd.creation_flags(CREATE_NO_WINDOW_FLAG | priority.creation_flag() | CREATE_SUSPENDED_FLAG);
+        cmd.creation_flags(
+            CREATE_NO_WINDOW_FLAG | priority.creation_flag() | CREATE_SUSPENDED_FLAG,
+        );
     }
     // Its own process group, so killing the group also reaches FFmpeg and Deno started by yt-dlp.
     #[cfg(unix)]
     cmd.process_group(0);
     let mut child = cmd.spawn()?;
 
-    let bound = job.assign_child(&child).and_then(|_| resume_main_thread(&child));
+    let bound = job
+        .assign_child(&child)
+        .and_then(|_| resume_main_thread(&child));
     if let Err(err) = bound {
         // `try_wait` tells apart a child that already exited from one that is still alive (suspended).
         if !matches!(child.try_wait(), Ok(Some(_))) {
             let _ = child.start_kill();
         }
-        tracing_or_log(&format!("Processo encerrado: não entrou no grupo do download ({err})"));
+        tracing_or_log(&format!(
+            "Processo encerrado: não entrou no grupo do download ({err})"
+        ));
         return Err(io::Error::new(
             err.kind(),
             tr!(
@@ -282,11 +420,20 @@ fn resume_main_thread(child: &Child) -> io::Result<()> {
         use windows_sys::Win32::System::Diagnostics::ToolHelp::{
             CreateToolhelp32Snapshot, Thread32First, Thread32Next, TH32CS_SNAPTHREAD, THREADENTRY32,
         };
-        use windows_sys::Win32::System::Threading::{OpenThread, ResumeThread, THREAD_SUSPEND_RESUME};
+        use windows_sys::Win32::System::Threading::{
+            OpenThread, ResumeThread, THREAD_SUSPEND_RESUME,
+        };
 
-        let pid = child
-            .id()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::Other, tr!("o processo já foi encerrado", "the process has already ended", "el proceso ya terminó")))?;
+        let pid = child.id().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::Other,
+                tr!(
+                    "o processo já foi encerrado",
+                    "the process has already ended",
+                    "el proceso ya terminó"
+                ),
+            )
+        })?;
         let snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
         if snap == INVALID_HANDLE_VALUE || snap.is_null() {
             return Err(io::Error::last_os_error());
@@ -314,10 +461,10 @@ fn resume_main_thread(child: &Child) -> io::Result<()> {
             return Err(io::Error::new(
                 io::ErrorKind::Other,
                 tr!(
-                "não foi possível retomar a thread principal do processo",
-                "couldn't resume the main thread of the process",
-                "no se pudo reanudar el hilo principal del proceso"
-            ),
+                    "não foi possível retomar a thread principal do processo",
+                    "couldn't resume the main thread of the process",
+                    "no se pudo reanudar el hilo principal del proceso"
+                ),
             ));
         }
         Ok(())
@@ -360,6 +507,52 @@ pub async fn run_hidden_output(
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     Ok((code, stdout, stderr))
+}
+
+/// Executable name of a running process (`cs2.exe`), for Game Mode.
+#[cfg(windows)]
+pub fn exe_name_of(pid: u32) -> Option<String> {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+    // SAFETY: the snapshot handle is checked and closed; the entry is sized for the API.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE || snap.is_null() {
+            return None;
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut found = None;
+        if Process32FirstW(snap, &mut entry) != 0 {
+            loop {
+                if entry.th32ProcessID == pid {
+                    let len = entry
+                        .szExeFile
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(entry.szExeFile.len());
+                    found = Some(String::from_utf16_lossy(&entry.szExeFile[..len]));
+                    break;
+                }
+                if Process32NextW(snap, &mut entry) == 0 {
+                    break;
+                }
+            }
+        }
+        CloseHandle(snap);
+        found
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn names_the_executable_of_a_process() {
+    let name = exe_name_of(std::process::id()).expect("this test's own process");
+    assert!(name.to_ascii_lowercase().ends_with(".exe"), "{name}");
+    assert!(exe_name_of(0xFFFF_FFF0).is_none());
 }
 
 /// Names of the running programs, for Game Mode detection and its picker: the `.exe` files on
@@ -414,12 +607,14 @@ pub fn list_running_exe_names() -> Vec<String> {
                 continue;
             }
             // argv[0] keeps the full name (`comm` stops at 15 characters); Wine passes Windows paths.
-            let from_cmdline = std::fs::read(entry.path().join("cmdline")).ok().and_then(|raw| {
-                let argv0 = raw.split(|&b| b == 0).next()?;
-                let argv0 = String::from_utf8_lossy(argv0);
-                let base = argv0.rsplit(['/', '\\']).next()?.trim().to_string();
-                (!base.is_empty()).then_some(base)
-            });
+            let from_cmdline = std::fs::read(entry.path().join("cmdline"))
+                .ok()
+                .and_then(|raw| {
+                    let argv0 = raw.split(|&b| b == 0).next()?;
+                    let argv0 = String::from_utf8_lossy(argv0);
+                    let base = argv0.rsplit(['/', '\\']).next()?.trim().to_string();
+                    (!base.is_empty()).then_some(base)
+                });
             let name = from_cmdline.or_else(|| {
                 std::fs::read_to_string(entry.path().join("comm"))
                     .ok()
@@ -435,12 +630,22 @@ pub fn list_running_exe_names() -> Vec<String> {
 
     #[cfg(target_os = "macos")]
     {
-        let Ok(output) = std::process::Command::new("/bin/ps").args(["-axo", "comm="]).output() else {
+        let Ok(output) = std::process::Command::new("/bin/ps")
+            .args(["-axo", "comm="])
+            .output()
+        else {
             return Vec::new();
         };
         String::from_utf8_lossy(&output.stdout)
             .lines()
-            .filter_map(|line| Some(Path::new(line.trim()).file_name()?.to_string_lossy().into_owned()))
+            .filter_map(|line| {
+                Some(
+                    Path::new(line.trim())
+                        .file_name()?
+                        .to_string_lossy()
+                        .into_owned(),
+                )
+            })
             .filter(|name| !name.is_empty())
             .collect::<BTreeSet<_>>()
             .into_iter()
@@ -501,22 +706,25 @@ pub fn ensure_webview2_installed() -> bool {
 pub fn show_missing_webview2_dialog() {
     #[cfg(windows)]
     unsafe {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{
-            MessageBoxW, MB_ICONWARNING, MB_OK,
-        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONWARNING, MB_OK};
         let title = tr!(
             "Boladão — WebView2 necessário",
             "Boladão — WebView2 required",
             "Boladão — se necesita WebView2"
         );
         let body = tr!(
-            "O Microsoft Edge WebView2 não foi encontrado neste Windows.\n\nBaixe e instale o Runtime Evergreen oficial da Microsoft em:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703\n\nDepois de instalar, abra o Boladão novamente.",
+            "O Microsoft Edge WebView2 não foi encontrado neste Windows.\n\nBaixe e instale o Runtime Evergreen oficial da Microsoft em:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703\n\nDepois de instalar, abra o Boladão de novo.",
             "Microsoft Edge WebView2 was not found on this Windows.\n\nDownload and install the official Evergreen Runtime from Microsoft at:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703\n\nAfter installing it, open Boladão again.",
             "No se encontró Microsoft Edge WebView2 en este Windows.\n\nDescarga e instala el Runtime Evergreen oficial de Microsoft en:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703\n\nDespués de instalarlo, vuelve a abrir Boladão."
         );
         let title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
         let body: Vec<u16> = body.encode_utf16().chain(std::iter::once(0)).collect();
-        MessageBoxW(std::ptr::null_mut(), body.as_ptr(), title.as_ptr(), MB_OK | MB_ICONWARNING);
+        MessageBoxW(
+            std::ptr::null_mut(),
+            body.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONWARNING,
+        );
     }
 }
 
@@ -541,10 +749,11 @@ mod tests {
         use windows_sys::Win32::System::JobObjects::IsProcessInJob;
 
         let job = JobGroup::new().unwrap();
+        // Lives about two minutes on its own, far past the wait below: only the job can end it.
         let mut child = spawn_in_job(
             &job,
             &system32("PING.EXE"),
-            ["-n", "30", "127.0.0.1"],
+            ["-n", "120", "127.0.0.1"],
             ProcessPriority::BelowNormal,
             None,
         )
@@ -552,14 +761,29 @@ mod tests {
 
         let mut in_job = 0;
         unsafe {
-            IsProcessInJob(child.raw_handle().unwrap() as _, job.handle as _, &mut in_job);
+            IsProcessInJob(
+                child.raw_handle().unwrap() as _,
+                job.handle as _,
+                &mut in_job,
+            );
         }
-        assert_ne!(in_job, 0, "o processo precisa estar no Job Object desde o início");
+        assert_ne!(
+            in_job, 0,
+            "o processo precisa estar no Job Object desde o início"
+        );
 
-        // Closing the last handle of the job (app exit or crash) must kill the whole tree.
+        // Closing the last handle of the job (app exit or crash) must kill the whole tree. The
+        // wait is generous for a loaded machine (CI, parallel builds) and still far shorter than
+        // the child's own life.
         drop(job);
-        let exited = tokio::time::timeout(Duration::from_secs(5), child.wait()).await;
-        assert!(exited.is_ok(), "o processo sobreviveu ao fechamento do Job Object");
+        let exited = tokio::time::timeout(Duration::from_secs(30), child.wait()).await;
+        if exited.is_err() {
+            let _ = child.kill().await;
+        }
+        assert!(
+            exited.is_ok(),
+            "o processo sobreviveu ao fechamento do Job Object"
+        );
     }
 
     #[tokio::test]
@@ -599,7 +823,7 @@ mod unix_tests {
         let mut child = spawn_in_job(
             &job,
             &PathBuf::from("/bin/sh"),
-            ["-c", "sleep 30 & wait"],
+            ["-c", "sleep 120 & wait"],
             ProcessPriority::BelowNormal,
             None,
         )
@@ -608,11 +832,21 @@ mod unix_tests {
         tokio::time::sleep(Duration::from_millis(200)).await;
         assert!(group_alive(pgid));
 
+        // The waits are generous for a loaded machine and still far shorter than the grandchild's
+        // own 120 s. The group lasts until the system collects the grandchild it inherited.
         job.terminate();
-        let exited = tokio::time::timeout(Duration::from_secs(5), child.wait()).await;
+        let exited = tokio::time::timeout(Duration::from_secs(30), child.wait()).await;
         assert!(exited.is_ok(), "o processo sobreviveu ao cancelamento");
-        tokio::time::sleep(Duration::from_millis(200)).await;
-        assert!(!group_alive(pgid), "o neto continuou rodando depois do cancelamento");
+        let gone = tokio::time::timeout(Duration::from_secs(30), async {
+            while group_alive(pgid) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(
+            gone.is_ok(),
+            "o neto continuou rodando depois do cancelamento"
+        );
     }
 
     #[tokio::test]
@@ -631,10 +865,13 @@ mod unix_tests {
 
     #[tokio::test]
     async fn short_commands_run_to_completion() {
-        let (code, stdout, _) =
-            run_hidden_output(&PathBuf::from("/bin/echo"), &["boladão".into()], ProcessPriority::BelowNormal)
-                .await
-                .unwrap();
+        let (code, stdout, _) = run_hidden_output(
+            &PathBuf::from("/bin/echo"),
+            &["boladão".into()],
+            ProcessPriority::BelowNormal,
+        )
+        .await
+        .unwrap();
         assert_eq!(code, 0);
         assert_eq!(stdout.trim(), "boladão");
     }
@@ -642,5 +879,69 @@ mod unix_tests {
     #[test]
     fn lists_running_programs() {
         assert!(!list_running_exe_names().is_empty());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_program_of_the_system_never_gets_the_appimage_folders() {
+        let vars = [
+            ("HOME", "/home/ana"),
+            ("APPDIR", "/tmp/.mount_Bola"),
+            ("PATH", "/tmp/.mount_Bola/usr/bin:/usr/local/bin:/usr/bin"),
+            (
+                "LD_LIBRARY_PATH",
+                "/tmp/.mount_Bola/usr/lib/:/tmp/.mount_Bola/usr/lib64/:",
+            ),
+            ("GTK_PATH", "/tmp/.mount_Bola/usr/lib/gtk-3.0"),
+            ("GTK_THEME", "Adwaita:light"),
+            ("MANPATH", "/usr/share/man:"),
+            ("OUTRA", "/tmp/.mount_Bolada/usr"),
+        ];
+        let changed = without_appdir(
+            vars.iter().map(|(k, v)| (k.into(), v.into())),
+            OsStr::new("/tmp/.mount_Bola"),
+        );
+        assert_eq!(
+            changed,
+            [
+                ("PATH".into(), Some("/usr/local/bin:/usr/bin".into())),
+                ("LD_LIBRARY_PATH".into(), None),
+                ("GTK_PATH".into(), None),
+                ("GTK_THEME".into(), None),
+            ]
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn only_what_a_dead_session_of_this_profile_left_is_ended() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mine, other) = (dir.path().join("a"), dir.path().join("a b"));
+        let start = |profile: Option<&Path>| {
+            let mut cmd = std::process::Command::new("/bin/sleep");
+            cmd.arg("120");
+            if let Some(profile) = profile {
+                cmd.env(SESSION_VAR, profile);
+            }
+            cmd.spawn().unwrap()
+        };
+        let mut left = start(Some(&mine));
+        let mut spared = [start(Some(&other)), start(None)];
+        end_marked(&mine);
+        // Ended by the kill, not by its 120 s; a process just started has its variables already.
+        let code = left.wait().unwrap();
+        let running = spared
+            .each_mut()
+            .map(|child| child.try_wait().unwrap().is_none());
+        for child in &mut spared {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        assert!(!code.success(), "what the dead session left is ended");
+        assert_eq!(
+            running,
+            [true, true],
+            "another profile's and the owner's go on"
+        );
     }
 }

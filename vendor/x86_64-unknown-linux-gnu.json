@@ -1,11 +1,11 @@
 {
   "ytdlp": {
     "name": "yt-dlp",
-    "version": "2026.10.26",
+    "version": "2026.12.12",
     "asset": "yt-dlp_linux.zip",
-    "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp_linux.zip",
-    "checksum_url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/SHA2-256SUMS",
-    "sha256": "f34053415136e55073dd64ba5326d161ecc23ce0e98c081d8752867b37809450"
+    "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux.zip",
+    "checksum_url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/SHA2-256SUMS",
+    "sha256": "37490532c844b62736f0625b355ef7af7f9006ffc7a7fcb51a4a0edd07294367"
   },
   "deno": {
     "name": "deno",

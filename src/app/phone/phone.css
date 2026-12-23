@@ -1,0 +1,1206 @@
+/* Phones panel. Compact by default, on the scale of the other footer menus
+   (bell: 322 px): it fits its content up to 480 px. The large size (400 px and the window's
+   useful height) is the user's choice. Controls keep the same metrics in both sizes; only
+   the box grows. Borders are always 1 px; selection changes only color or background. */
+.phone-panel {
+  z-index: 80;
+  width: 322px;
+  max-width: calc(100vw - 20px);
+  max-height: min(480px, var(--radix-popover-content-available-height));
+  padding: 0;
+  transition: width var(--dur-small) var(--ease-out);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+.phone-panel[data-size="large"] {
+  width: 400px;
+  height: min(calc(100vh - 98px), var(--radix-popover-content-available-height));
+  max-height: none;
+}
+/* WebKitGTK rounds every glyph to a whole pixel at 1x, so text comes out some 10% wider: with
+   322 px it cut the computer's address. */
+.phone-panel[data-platform="linux"]:not([data-size="large"]) {
+  width: 346px;
+}
+[data-reduce-motion="true"] .phone-panel {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-panel {
+    transition: none;
+  }
+}
+.phone-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* Bubbles leave room for the copy button in the narrow panel. */
+.phone-panel .ui-bubble {
+  max-width: min(296px, 86%);
+}
+.phone-view[data-enter="right"] {
+  animation: phone-from-right var(--dur-small) var(--ease-out);
+}
+.phone-view[data-enter="left"] {
+  animation: phone-from-left var(--dur-small) var(--ease-out);
+}
+@keyframes phone-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@keyframes phone-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+[data-reduce-motion="true"] .phone-view {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-view {
+    animation: none;
+  }
+}
+
+/* Type roles */
+.phone-panel :is(h2, h3, p),
+.phone-live p {
+  margin: 0;
+}
+.phone-small {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+.phone-meta {
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--text-3);
+}
+.phone-panel .phone-center {
+  text-align: center;
+  margin-top: 16px;
+}
+.phone-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+[data-tone="ok"] {
+  color: var(--ok);
+}
+[data-tone="warn"] {
+  color: var(--warn);
+}
+.phone-ok {
+  color: var(--ok);
+}
+.phone-warn {
+  color: var(--warn);
+}
+
+/* Shared controls */
+.phone-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.phone-icon-28 {
+  width: 28px;
+  height: 28px;
+}
+.phone-icon-36 {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+}
+.phone-icon:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.phone-icon:disabled,
+.phone-icon[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+/* Switched off but focusable, so its tip can say why: no hover response either. */
+.phone-icon[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--text-2);
+}
+.phone-text-action {
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-action);
+  white-space: nowrap;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+.phone-text-action:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.phone-text-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.phone-sm-button {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-action);
+  font-stretch: var(--stretch-action);
+  cursor: pointer;
+}
+.phone-sm-button:hover:not(:disabled) {
+  border-color: var(--text-3);
+}
+
+/* Header */
+.phone-head {
+  flex: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 8px 8px 14px;
+}
+.phone-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.phone-head h2 {
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-title);
+  font-stretch: var(--stretch-title);
+}
+.phone-head-conversation {
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 6px 8px 6px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.phone-head-name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  margin-left: 4px;
+}
+.phone-head-name strong,
+.phone-rename {
+  height: 20px;
+  font-size: var(--fs-body);
+  line-height: 20px;
+  font-weight: var(--fw-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-head-name > span {
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-head-name > span[data-tone="ok"] {
+  color: var(--ok);
+}
+.phone-head-name > span[data-tone="warn"] {
+  color: var(--warn);
+}
+.phone-rename {
+  width: 100%;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid var(--text);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  outline: none;
+}
+.phone-menu {
+  z-index: 95;
+  width: 220px;
+  padding: 4px;
+}
+.phone-menu .lang-pop-row svg {
+  flex: none;
+  color: var(--text-2);
+}
+.phone-menu .phone-menu-warn,
+.phone-menu .phone-menu-warn svg {
+  color: var(--warn);
+}
+
+/* Connection strip and the automatic-receiving strip */
+.phone-strip {
+  flex: none;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+.phone-strip-auto {
+  height: 28px;
+  padding: 0 14px;
+}
+.phone-strip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-strip-ip {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+/* The action keeps its size; only the state text gives way. In the closed state the network
+   picker is an icon (AddressMenu compact), so the strip fits 298 px in PT, EN and ES. */
+.phone-strip-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Also under the pointer: .phone-icon:hover:not(:disabled) (0,3,0) would take the accent away. */
+.phone-address-icon[data-state="open"],
+.phone-address-icon[data-state="open"]:hover {
+  background: var(--surface-2);
+  color: var(--accent-text);
+}
+.phone-strip-error {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-small);
+  color: var(--warn);
+}
+.phone-strip-error > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* List body */
+.phone-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Always there, so nothing shifts when it fills: WebKit ignores scrollbar-gutter here. */
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  padding: 4px 6px 6px;
+}
+.phone-convo {
+  width: 100%;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.phone-convo:hover,
+.phone-convo:focus-visible {
+  background: var(--surface-2);
+}
+.phone-convo:focus-visible {
+  outline-offset: -2px;
+}
+.phone-avatar {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.phone-avatar[data-size="26"] {
+  width: 26px;
+  height: 26px;
+}
+.phone-avatar[data-state="offline"] {
+  color: var(--text-3);
+}
+/* The state badge changes shape, not only color: a disc when connected, a ring when away. */
+.phone-avatar i {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-sizing: border-box;
+  outline: 2px solid var(--surface-1);
+}
+.phone-avatar[data-size="26"] i {
+  width: 8px;
+  height: 8px;
+}
+.phone-avatar[data-state="away"] i {
+  background: var(--surface-1);
+  border: 2px solid var(--warn);
+}
+.phone-convo-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.phone-convo-name {
+  height: 18px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.phone-convo-name strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-body);
+  line-height: var(--lh-strong);
+  font-weight: var(--fw-strong);
+}
+.phone-convo-name span {
+  flex: none;
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  font-weight: var(--fw-action);
+}
+.phone-convo-name span[data-state="online"] {
+  color: var(--ok);
+}
+.phone-convo-name span[data-state="away"] {
+  color: var(--warn);
+}
+/* A transfer of this phone's own: still connected, now busy. */
+.phone-convo-name span[data-state="sending"],
+.phone-convo-name span[data-state="receiving"] {
+  color: var(--accent-text);
+}
+.phone-convo-preview {
+  height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+.phone-convo-preview[data-attention] {
+  color: var(--accent-text);
+}
+.phone-convo-side {
+  flex: none;
+  width: 40px;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+}
+.phone-convo-side time {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.phone-convo-side time[data-unread] {
+  color: var(--accent-text);
+}
+/* A first message (empty → with preview) and a first unread (no count → count) never reflow
+   the row: both lines and the count's place are always laid out, and the lone name and time
+   sit at the center through a transform. Arriving, they glide up (8 px; 10.5 px for the time,
+   half of the count and its gap) while the new line fades in. The row stays 48 px. */
+.phone-convo-name,
+.phone-convo-preview,
+.phone-convo-side > * {
+  transition:
+    transform var(--dur-small) var(--ease-out),
+    opacity var(--dur-small) var(--ease-out);
+}
+.phone-convo-main[data-alone] > * {
+  transform: translateY(8px);
+}
+.phone-convo-side[data-alone] > * {
+  transform: translateY(10.5px);
+}
+.phone-convo-main[data-alone] .phone-convo-preview,
+.phone-convo-side[data-alone] b {
+  opacity: 0;
+}
+[data-reduce-motion="true"] :is(.phone-convo-name, .phone-convo-preview, .phone-convo-side > *) {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.phone-convo-name, .phone-convo-preview, .phone-convo-side > *) {
+    transition: none;
+  }
+}
+.phone-convo-side b {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-strong);
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Invite card */
+.phone-invite {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface-2);
+}
+.phone-invite[data-locked] {
+  min-height: 132px;
+  align-content: center;
+  justify-items: start;
+}
+.phone-invite-locked {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--warn);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+.phone-invite-locked svg {
+  flex: none;
+}
+.phone-invite-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.phone-invite[data-stacked] .phone-invite-grid {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+.phone-qr {
+  /* Large panel: four CSS pixels per module, quiet zone included. White is required for
+     reading. The compact panel scales it to 116 px, still easy for a phone camera. */
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  background: #ffffff;
+  border-radius: 6px;
+}
+.phone-panel[data-size="small"] .phone-qr {
+  width: 116px;
+}
+.phone-qr-wait {
+  width: 148px;
+  background: var(--surface-1);
+}
+.phone-invite-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.phone-panel .phone-invite-scan {
+  margin-bottom: 8px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text);
+}
+.phone-invite-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+.phone-url {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  line-height: 16px;
+  /* Never clamped: the whole address shows, breaking only before the port. */
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+/* In the compact panel a usual LAN address (up to 21 characters) fits on one line. */
+.phone-panel[data-size="small"] .phone-url {
+  font-size: 11px;
+}
+.phone-pin {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: var(--fw-strong);
+  color: var(--accent-text);
+}
+.phone-pin[data-empty] {
+  visibility: hidden;
+}
+
+/* Empty state and failures */
+.phone-empty {
+  max-width: 300px;
+  margin: 0 auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+.phone-empty h3 {
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-title);
+  font-stretch: var(--stretch-title);
+}
+.phone-empty-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.phone-empty-actions > button {
+  width: 100%;
+}
+.phone-failure {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 20px auto;
+  max-width: 280px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+.phone-failure svg {
+  color: var(--warn);
+}
+
+/* Timeline */
+.phone-timeline-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+.phone-timeline {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  padding: 8px 4px 8px 10px;
+}
+.phone-timeline-content {
+  display: flow-root;
+}
+.phone-older {
+  width: 120px;
+  height: 24px;
+  margin: 0 auto 8px;
+  border-radius: var(--radius-pill);
+}
+.phone-older-failed {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  margin-bottom: 8px;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.phone-day {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0 6px;
+}
+.phone-day span {
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  font-size: var(--fs-meta);
+  line-height: 18px;
+  color: var(--text-2);
+}
+.phone-unread {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  font-weight: var(--fw-action);
+  color: var(--accent-text);
+}
+.phone-unread::before,
+.phone-unread::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.phone-item {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+.phone-item[data-near] {
+  margin-top: 2px;
+}
+.phone-item[data-side="out"] {
+  align-items: flex-end;
+}
+.phone-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.phone-text[data-side="out"] {
+  align-items: flex-end;
+}
+.phone-text-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.phone-text[data-side="out"] .phone-text-row {
+  flex-direction: row-reverse;
+}
+/* Always in the DOM and focusable; shown on hover and focus. */
+.phone-copy {
+  opacity: 0;
+}
+.phone-text-row:hover .phone-copy,
+.phone-copy:focus-visible {
+  opacity: 1;
+}
+.phone-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.phone-not-sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-meta);
+  color: var(--warn);
+}
+.phone-panel .phone-empty-conversation {
+  margin: 24px 0;
+}
+.phone-jump {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+.phone-jump i {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Cards */
+.phone-card {
+  width: min(300px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+.phone-card[data-side="out"] {
+  width: min(280px, 100%);
+}
+.phone-panel[data-size="large"] .phone-card {
+  width: min(320px, 100%);
+}
+.phone-panel[data-size="large"] .phone-card[data-side="out"] {
+  width: min(280px, 100%);
+}
+.phone-card[aria-busy="true"] {
+  cursor: progress;
+}
+.phone-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.phone-card-head > svg {
+  flex: none;
+  color: var(--text-2);
+}
+.phone-card-head strong {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-strong);
+  font-weight: var(--fw-strong);
+}
+.phone-card-head[data-muted] strong {
+  color: var(--text-2);
+}
+.phone-card-time {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--text-3);
+}
+.phone-card-body {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+.phone-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.phone-card-meta {
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--text-2);
+}
+.phone-card-meta[data-muted] {
+  color: var(--text-3);
+}
+.phone-card-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+.phone-card-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  font-size: var(--fs-small);
+}
+.phone-card-line > span:not(.phone-file-name) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* One line that cuts with an ellipsis, in tabular numbers. */
+.phone-card-line > .phone-card-oneline {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-card-state {
+  display: grid;
+  gap: 8px;
+}
+.phone-card-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--warn);
+}
+.phone-card-error svg {
+  flex: none;
+  margin-top: 1.5px;
+}
+.phone-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.phone-actions > button {
+  min-width: 0;
+}
+.phone-path {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+.phone-path > svg {
+  flex: none;
+}
+.phone-path > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-dupes {
+  display: grid;
+  gap: 2px;
+  max-height: 152px;
+  overflow-y: auto;
+}
+.phone-dupes > * {
+  min-height: 34px;
+}
+.phone-files {
+  display: grid;
+  min-width: 0;
+}
+.phone-files-scroll {
+  max-height: 152px;
+  overflow-y: auto;
+}
+.phone-file {
+  height: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.phone-file[data-canceled] .phone-file-name {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+/* The base takes the ellipsis; the extension always shows. */
+.phone-file-name {
+  display: flex;
+  gap: 0;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.phone-file-base {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-file-ext {
+  flex: none;
+}
+.phone-card-head .phone-file-name {
+  font-size: var(--fs-body);
+  color: var(--text);
+}
+.phone-file-size {
+  flex: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.phone-file-note {
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.phone-card[data-compact] {
+  gap: 2px;
+  padding: 8px 10px;
+}
+
+/* Composer and sheets */
+.phone-composer {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+}
+.phone-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.phone-field textarea {
+  flex: 1;
+  min-width: 0;
+  /* Same height as the 36 px buttons beside it, up to five lines. */
+  min-height: 36px;
+  max-height: 112px;
+  padding: 8px 12px;
+  /* Field border with 3:1 contrast in the five themes. */
+  border: 1px solid var(--field-line, var(--track));
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  resize: none;
+  field-sizing: content;
+  outline: none;
+  overflow-y: auto;
+}
+.phone-field textarea:focus {
+  border-color: var(--text);
+}
+.phone-field textarea::placeholder {
+  color: var(--text-3);
+}
+.phone-counter {
+  position: absolute;
+  top: 3px;
+  right: 10px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+  pointer-events: none;
+}
+.phone-counter[data-full] {
+  color: var(--warn);
+}
+.phone-send {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.phone-send:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+.phone-send:disabled {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--text-3);
+  opacity: 1;
+}
+.phone-offline {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.phone-sheet {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.phone-sheet strong {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-strong);
+}
+.phone-sheet-floating {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.phone-sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.phone-share {
+  flex: none;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  max-height: 60%;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-1);
+}
+.phone-share strong {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-strong);
+}
+.phone-share-rows {
+  min-height: 0;
+  overflow-y: auto;
+}
+.phone-share-row {
+  height: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Queue → Transfers */
+.phone-live {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+}
+.phone-live .phone-card {
+  width: min(420px, 100%);
+}
+/* With two or more phones, each group of cards is headed by its phone. */
+.phone-live-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding-top: 2px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: var(--fw-strong);
+  color: var(--text-2);
+}
+.phone-live-name:not(:first-child) {
+  margin-top: 6px;
+}
+.phone-live-name + * {
+  margin-top: -4px;
+}
+.phone-live-name > svg {
+  flex: none;
+  color: var(--text-3);
+}
+.phone-live-name > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Disclosures keep their shared look (icon, 13/700, count), like "Review outputs";
+   only their content gets the card's rhythm. */
+.phone-card .ui-disclosure-body,
+.phone-invite .ui-disclosure-body {
+  display: grid;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+/* Discreet notice under the strip (history saved read-only). */
+.phone-note {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--text-2);
+}
+.phone-note svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+/* Discreet note inside a card (file not marked as downloaded from the internet). */
+.phone-card-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--text-2);
+}
+.phone-card-note svg {
+  flex: none;
+  margin-top: 0.5px;
+  color: var(--warn);
+}

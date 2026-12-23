@@ -1,144 +1,199 @@
-import React, { useEffect, useState } from "react";
-import {
-  Activity,
-  Copy,
-  ExternalLink,
-  Film,
-  FolderOpen,
-  GripVertical,
-  Music,
-  RefreshCw,
-  Search,
-  Trash2,
-  Wrench,
-} from "lucide-react";
-import { api, LibraryEntry, MediaMode } from "../../lib/ipc";
-import { formatBytes, formatDuration } from "../../lib/format";
+// Biblioteca: search, the list (virtualized, memoized rows) and the details column. The row and
+// the details live in LibraryRow.tsx and LibraryDetail.tsx; the rules in model.ts.
+import { TagCopies } from "./TagCopies";
+import { Windowed } from "../../ui/Windowed";
+import { useWords } from "../../i18n/words";
+import { openPhonePanel } from "../../app/phonePanel";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Search } from "lucide-react";
+import { api, LibraryEntry, MediaMode, safeListen } from "../../lib/ipc";
 import { useAppStore } from "../../stores/appStore";
-import { Button, Chip, Segmented, Toggle } from "../../ui/Primitives";
-import { formatDecimal, useT } from "../../i18n";
+import { Button, Segmented, StableLabel } from "../../ui/Primitives";
+import { formatCount, useT } from "../../i18n";
+import { LibraryRow } from "./LibraryRow";
+import { LibraryDetail, SelectionDetail } from "./LibraryDetail";
+import { isFresh, listState, mark as markItem, touchOpened, withLatest } from "./model";
+import "./library.css";
 
-export const LibraryTab: React.FC = () => {
+/** Keeps the row being read where it is on screen while new ones come in on top. At the top of the list, they just show. */
+function useHeldRow(list: React.RefObject<HTMLElement | null>, entries: LibraryEntry[]) {
+  const held = useRef<{ id: string; top: number; scroller: HTMLElement } | null>(null);
+  const hold = useCallback(() => {
+    let scroller = list.current?.parentElement;
+    while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    if (!scroller?.scrollTop) return;
+    const edge = scroller.getBoundingClientRect().top;
+    for (const row of list.current!.querySelectorAll<HTMLElement>("[data-library-id]")) {
+      const { top, bottom } = row.getBoundingClientRect();
+      if (bottom > edge) {
+        held.current = { id: row.dataset.libraryId!, top, scroller };
+        return;
+      }
+    }
+  }, []);
+  useLayoutEffect(() => {
+    const at = held.current;
+    if (!at) return;
+    let left = at.scroller.scrollTop;
+    const settle = () => {
+      // Someone is scrolling: the list is theirs.
+      if (at.scroller.scrollTop !== left) return;
+      const row = list.current?.querySelector(`[data-library-id="${at.id}"]`);
+      if (row) at.scroller.scrollTop += row.getBoundingClientRect().top - at.top;
+      left = at.scroller.scrollTop;
+    };
+    settle();
+    // The height of a new row is only known once it is drawn.
+    let frame = requestAnimationFrame(() => {
+      settle();
+      frame = requestAnimationFrame(settle);
+    });
+    held.current = null;
+    return () => cancelAnimationFrame(frame);
+  }, [entries]);
+  return hold;
+}
+
+/** Memoized: the app shell renders on every queue event; the Library does not need to. */
+export const LibraryTab = React.memo(function LibraryTab() {
   const t = useT();
+  const w=useWords(),gen=React.useRef(0);
+  const [more,setMore]=useState(false),[error,fail]=useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const setPendingUrlToLoad = useAppStore((s) => s.setPendingUrlToLoad);
 
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
   const [search, setSearch] = useState("");
   const [modeFilter, setModeFilter] = useState<"all" | MediaMode>("all");
-  const [selected, setSelected] = useState<LibraryEntry | null>(null);
-  const [loadingSpec, setLoadingSpec] = useState(false);
-  const [runningWs, setRunningWs] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [copiedCmd, setCopiedCmd] = useState(false);
-
-  // Quick standalone workshop controls for selected item
-  const [wsLoudnorm, setWsLoudnorm] = useState<number | null>(-14);
-  const [wsTrimSilence, setWsTrimSilence] = useState(false);
-  const [wsOpen, setWsOpen] = useState(false);
-
-  const reload = async () => {
-    const list = await api.queryLibrary({
-      search: search.trim() || null,
-      mode: modeFilter === "all" ? null : modeFilter,
+  const [opened,read]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem("boladao.library.opened")||"[]")}catch{return []}});
+  const openedSet = useMemo(() => new Set(opened), [opened]);
+  const [tags,editTags]=useState<string[]>([]);
+  // The selection is a Set: "Todos carregados" with thousands of items stays instant.
+  const [multi,choose]=useState(false),[marked,setMarked]=useState<Set<string>>(()=>new Set());
+  const paths = useMemo(() => [...new Set(entries.filter((e) => marked.has(e.id) && e.file_exists).map((e) => e.primary_path))], [entries, marked]);
+  const anchor=useRef("");
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  const listRef = useRef<HTMLDivElement>(null);
+  const holdRow = useHeldRow(listRef, entries);
+  const toggle = useCallback((item: LibraryEntry, range = false) => {
+    if (!item.file_exists) return;
+    choose(true);
+    setMarked((prev) => {
+      const next = markItem(prev, entriesRef.current, anchor.current, item, range);
+      anchor.current = next.anchor;
+      return next.marked;
     });
-    setEntries(list);
-    if (selected) {
-      const updated = list.find((x) => x.id === selected.id) || null;
-      setSelected(updated);
-    }
+  }, []);
+  const issue=(e:LibraryEntry)=>e.file_exists?null:e.file_issue==="denied"?w("Sem permissão","Access denied","Sin permiso"):e.file_issue==="volume"?w("Unidade desconectada","Drive disconnected","Unidad desconectada"):e.file_issue==="offline"?w("Indisponível","Unavailable","No disponible"):t.library.missing;
+  const [selected, setSelected] = useState<LibraryEntry | null>(null);
+  useEffect(()=>{
+    if(!selected?.file_exists)return;
+    const share=(event:Event)=>{
+      if(useAppStore.getState().activeTab!=="library")return;
+      event.preventDefault();
+      const panel=()=>openPhonePanel({ref:selected.id});
+      void api.mobile("library",{id:selected.id,device:(event as CustomEvent<string>).detail}).then(panel,panel);
+    };
+    window.addEventListener("send-to-phone",share);
+    return ()=>window.removeEventListener("send-to-phone",share);
+  },[selected]);
+  useEffect(()=>{if(!selected)return;
+    read(old=>{const list=touchOpened(old,selected.id);localStorage.setItem("boladao.library.opened",JSON.stringify(list));return list});
+  },[selected?.id]);
+
+  const reload = async (append=false,advance=false) => {
+    const n=++gen.current;
+    let last=entries.at(-1);
+    const list:LibraryEntry[]=[];
+    if (append) setLoadingMore(true);
+    try{
+      do{
+        const page=await api.queryLibrary({search:search.trim()||null,mode:modeFilter==="all"?null:modeFilter,
+          cursor:append&&last?[Math.floor(Date.parse(last.created_at)/1000),last.id]:undefined});
+        if(n!==gen.current)return;
+        list.push(...page);setMore(page.length===100);
+        last=page.at(-1);
+        if(!advance||page.length<100||page.some(e=>e.file_exists))break;
+      }while(last);
+    }catch(e){if(n===gen.current){fail(String(e)||"unavailable");setLoaded(true)}return}
+    finally{if(n===gen.current)setLoadingMore(false)}
+    fail("");
+    setLoaded(true);
+    setEntries(prev=>append?[...prev,...list]:list);
+    if(advance){const next=list.find(e=>e.file_exists);if(next)setSelected(next)}
+    if (!append) setSelected(prev=>list.find(e=>e.id===prev?.id)??null);
   };
 
   useEffect(() => {
+    gen.current++;setMarked(new Set());choose(false);
     const timer = setTimeout(reload, 120);
     return () => clearTimeout(timer);
   }, [search, modeFilter]);
 
-  const handleGenerateSpectrogram = async (entry: LibraryEntry) => {
-    setLoadingSpec(true);
-    try {
-      const updated = await api.generateSpectrogram(entry.id);
-      setSelected(updated);
-      setEntries((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-    } finally {
-      setLoadingSpec(false);
-    }
-  };
+  // A download that finishes shows up at once, without losing the scroll or the selection.
+  useEffect(() => {
+    let timer = 0;
+    let live = true;
+    const latest = async () => {
+      const n = gen.current;
+      const page = await api.queryLibrary({ search: search.trim() || null, mode: modeFilter === "all" ? null : modeFilter }).catch(() => null);
+      if (!live || !page || n !== gen.current) return;
+      holdRow();
+      setEntries((prev) => withLatest(prev, page));
+      setSelected((prev) => page.find((e) => e.id === prev?.id) ?? prev);
+    };
+    const listening = safeListen("job:completed", () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(latest, 300);
+    });
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+      void listening.then((off) => off());
+    };
+  }, [search, modeFilter]);
 
-  const handleStandaloneWorkshop = async (entry: LibraryEntry) => {
-    setRunningWs(true);
-    try {
-      const nextSpec = {
-        ...entry.spec,
-        workshop: {
-          ...entry.spec.workshop,
-          loudnorm_lufs: wsLoudnorm,
-          trim_silence: wsTrimSilence,
-        },
-      };
-      const updated = await api.runWorkshop(entry.id, nextSpec);
-      setSelected(updated);
-      setEntries((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-      setWsOpen(false);
-    } finally {
-      setRunningWs(false);
-    }
-  };
+  const multiRef = useRef(multi);
+  multiRef.current = multi;
+  const activate = useCallback((entry: LibraryEntry, e: React.MouseEvent | React.KeyboardEvent) => {
+    if (multiRef.current || e.ctrlKey || e.metaKey || e.shiftKey) toggle(entry, e.shiftKey);
+    else setSelected(entry);
+  }, [toggle]);
+  const state = listState({ loaded, error, count: entries.length, filtered: !!search.trim() || modeFilter !== "all" });
+  const filtered = !!search.trim() || modeFilter !== "all";
 
   return (
-    <div
-      style={{
-        height: "100%",
-        overflowY: "auto",
-        padding: "18px 24px 24px",
-        position: "relative",
-        zIndex: 2,
-      }}
-    >
-      <div
-        style={{
-          maxWidth: 1020,
-          margin: "0 auto",
-          display: "grid",
-          gridTemplateColumns: selected ? "1fr 370px" : "1fr",
-          gap: 16,
-          alignItems: "start",
-        }}
-      >
+    <div className="lib-tab">
+      <div className="lib-grid">
         {/* Left Column: Search + Filters + History List */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div
-            className="op-panel"
-            style={{
-              padding: "10px 14px",
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              flexWrap: "wrap",
-            }}
-          >
-            <div style={{ position: "relative", flex: 1, minWidth: 200 }}>
-              <Search
-                size={15}
-                style={{
-                  position: "absolute",
-                  left: 10,
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  color: "var(--text-3)",
-                }}
-              />
+        <div className="lib-list-col" data-natal-clear="">
+          <div className="op-panel lib-search">
+            <div className="lib-search-field">
+              <Search size={15} aria-hidden="true" />
               <input
                 className="op-input"
+                id="library-query"
                 placeholder={t.library.searchPlaceholder}
+                spellCheck={false}
+                autoComplete="off"
+                aria-label={t.library.searchPlaceholder}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                style={{ width: "100%", height: 34, padding: "0 10px 0 32px", fontSize: 13 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && search) {
+                    e.stopPropagation();
+                    setSearch("");
+                  }
+                }}
               />
             </div>
 
             <Segmented<"all" | MediaMode>
               id="lib-filter-mode"
+              label={w("Tipo", "Type", "Tipo")}
               value={modeFilter}
               onChange={setModeFilter}
               options={[
@@ -149,446 +204,132 @@ export const LibraryTab: React.FC = () => {
             />
           </div>
 
-          {entries.length === 0 ? (
-            <div
-              className="op-panel"
-              style={{ padding: "56px 24px", textAlign: "center", color: "var(--text-2)" }}
-            >
-              {t.library.empty}
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {entries.map((entry) => {
-                const isSel = selected?.id === entry.id;
-                return (
-                  <div
-                    key={entry.id}
-                    onClick={() => setSelected(entry)}
-                    className="op-panel"
-                    style={{
-                      padding: "10px 14px",
-                      borderColor: isSel ? "var(--accent)" : "var(--line)",
-                      opacity: entry.file_exists ? 1 : 0.55,
-                      cursor: "pointer",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 8,
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                      <div
-                        title={
-                          entry.file_exists
-                            ? t.library.dragOut
-                            : t.library.missing
-                        }
-                        onMouseDown={(e) => {
-                          if (entry.file_exists) {
-                            e.stopPropagation();
-                            api.startFileDrag(entry.primary_path);
-                          }
-                        }}
-                        style={{ color: "var(--text-3)", cursor: "grab" }}
-                      >
-                        <GripVertical size={14} />
-                      </div>
-
-                      <div
-                        style={{
-                          width: 46,
-                          height: 46,
-                          borderRadius: 6,
-                          overflow: "hidden",
-                          background: "var(--surface-2)",
-                          border: "1px solid var(--line)",
-                          flexShrink: 0,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        {entry.thumb_url ? (
-                          <img
-                            src={entry.thumb_url}
-                            alt=""
-                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                          />
-                        ) : entry.mode === "audio" ? (
-                          <Music size={18} color="var(--text-3)" />
-                        ) : (
-                          <Film size={18} color="var(--text-3)" />
-                        )}
-                      </div>
-
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <span
-                            style={{
-                              fontWeight: 650,
-                              fontSize: 13.5,
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                              flex: 1,
-                            }}
-                          >
-                            {entry.title}
-                          </span>
-                          <span
-                            className="font-mono-num"
-                            style={{
-                              fontSize: 11,
-                              padding: "1px 6px",
-                              borderRadius: 4,
-                              background: "var(--surface-2)",
-                              border: "1px solid var(--line)",
-                              color: "var(--text-2)",
-                            }}
-                          >
-                            {entry.format_badge}
-                          </span>
-                        </div>
-
-                        <div style={{ fontSize: 12, color: "var(--text-2)", marginTop: 2 }}>
-                          {entry.channel_or_artist} · {entry.platform_name} ·{" "}
-                          <span className="font-mono-num">
-                            {formatBytes(entry.details.file_size_bytes)}
-                          </span>
-                          {entry.details.integrated_lufs != null && (
-                            <span className="font-mono-num">
-                              {" "}
-                              · {formatDecimal(entry.details.integrated_lufs, 1)} LUFS
-                            </span>
-                          )}
-                          {!entry.file_exists && (
-                            <span style={{ color: "var(--warn)", marginLeft: 8 }}>
-                              · {t.library.missing}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Audio Waveform (`showwavespic` 1200x96 PNG — Section 8.4) */}
-                    {entry.mode === "audio" && entry.waveform_url && (
-                      <div
-                        style={{
-                          height: 36,
-                          borderRadius: 6,
-                          background: "var(--surface-2)",
-                          border: "1px solid var(--line)",
-                          overflow: "hidden",
-                          padding: "2px 6px",
-                        }}
-                      >
-                        {/* The PNG is used only as an alpha mask so the waveform follows the theme accent. */}
-                        <div
-                          role="img"
-                          aria-label={t.library.waveformAlt}
-                          style={{
-                            width: "100%",
-                            height: "100%",
-                            background: "var(--accent)",
-                            WebkitMaskImage: `url("${entry.waveform_url}")`,
-                            maskImage: `url("${entry.waveform_url}")`,
-                            WebkitMaskSize: "100% 100%",
-                            maskSize: "100% 100%",
-                            WebkitMaskRepeat: "no-repeat",
-                            maskRepeat: "no-repeat",
-                          }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+          {tags.length>0&&<TagCopies paths={tags} close={()=>editTags([])}/>}
+          {state === "list" && (
+            <div className="lib-bar">
+              <Button size="sm" variant="secondary" aria-pressed={multi} onClick={()=>{choose(!multi);setMarked(new Set())}}>
+                <StableLabel options={[w("Selecionar","Select","Seleccionar"),w("Cancelar","Cancel","Cancelar")]} value={multi?w("Cancelar","Cancel","Cancelar"):w("Selecionar","Select","Seleccionar")}/>
+              </Button>
+              {multi && (
+                <Button size="sm" variant="ghost" onClick={()=>setMarked(new Set(entries.filter(e=>e.file_exists).map(e=>e.id)))}>
+                  {w("Todos carregados","All loaded","Todos cargados")}
+                </Button>
+              )}
+              <span className="lib-count">
+                {entries.length === 1 ? w("1 item", "1 item", "1 elemento") : w(`${formatCount(entries.length)} itens`, `${formatCount(entries.length)} items`, `${formatCount(entries.length)} elementos`)}
+                {more ? "+" : ""}
+              </span>
             </div>
           )}
-        </div>
-
-        {/* Right Column: Deep ffprobe + LUFS + Spectrogram + Workshop Inspector */}
-        {selected && (
-          <div
-            className="op-panel"
-            style={{
-              padding: 16,
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
-              position: "sticky",
-              top: 0,
-            }}
-          >
-            <div style={{ fontWeight: 750, fontSize: 15, lineHeight: 1.3 }}>
-              {selected.title}
+          {state === "loading" && (
+            <div className="lib-skeleton" aria-busy="true" aria-label={w("Carregando a Biblioteca", "Loading the Library", "Cargando la Biblioteca")}>
+              <div className="op-skeleton" />
+              <div className="op-skeleton" />
+              <div className="op-skeleton" />
             </div>
-
-            {/* Technical ffprobe Table */}
-            <div
-              className="font-mono-num"
-              style={{
-                padding: 10,
-                borderRadius: 8,
-                background: "var(--surface-2)",
-                border: "1px solid var(--line)",
-                fontSize: 11.5,
-                display: "grid",
-                gridTemplateColumns: "110px 1fr",
-                rowGap: 5,
-              }}
-            >
-              <span style={{ color: "var(--text-3)" }}>{t.library.fields.container}</span>
-              <span>{selected.details.container_format || "—"}</span>
-              {selected.details.video_codec && (
-                <>
-                  <span style={{ color: "var(--text-3)" }}>{t.library.fields.video}</span>
-                  <span>
-                    {selected.details.video_codec}{" "}
-                    {selected.details.width && selected.details.height
-                      ? `(${selected.details.width}×${selected.details.height}${
-                          selected.details.fps ? ` @ ${selected.details.fps}fps` : ""
-                        })`
-                      : ""}
-                  </span>
-                </>
-              )}
-              {selected.details.audio_codec && (
-                <>
-                  <span style={{ color: "var(--text-3)" }}>{t.library.fields.audio}</span>
-                  <span>
-                    {selected.details.audio_codec}
-                    {selected.details.sample_rate_hz
-                      ? ` · ${formatDecimal(selected.details.sample_rate_hz / 1000, 1)} kHz`
-                      : ""}
-                    {selected.details.bits_per_sample
-                      ? ` · ${selected.details.bits_per_sample}-bit`
-                      : ""}
-                    {selected.details.channels ? ` · ${selected.details.channels}ch` : ""}
-                  </span>
-                </>
-              )}
-              <span style={{ color: "var(--text-3)" }}>{t.library.fields.duration}</span>
-              <span>{formatDuration(selected.details.duration_s)}</span>
-              <span style={{ color: "var(--text-3)" }}>{t.library.fields.bitrate}</span>
-              <span>
-                {selected.details.overall_bitrate_kbps
-                  ? `${selected.details.overall_bitrate_kbps} kbps`
-                  : "—"}
-              </span>
-              <span style={{ color: "var(--text-3)" }}>{t.library.fields.loudness}</span>
-              <span>
-                {selected.details.integrated_lufs != null
-                  ? `${formatDecimal(selected.details.integrated_lufs, 1)} LUFS`
-                  : "—"}
-              </span>
-              {selected.details.cover_dimensions && (
-                <>
-                  <span style={{ color: "var(--text-3)" }}>{t.library.fields.cover}</span>
-                  <span>
-                    {selected.details.cover_dimensions[0]}×
-                    {selected.details.cover_dimensions[1]} px
-                  </span>
-                </>
-              )}
+          )}
+          {state === "error" && (
+            <div className="op-panel lib-state" data-tone="warn" role="alert">
+              <strong>{w("Não deu para abrir a Biblioteca.", "Couldn't open the Library.", "No se pudo abrir la Biblioteca.")}</strong>
+              <span>{w("Seus arquivos continuam no disco. Tente de novo em instantes.", "Your files are still on disk. Try again in a moment.", "Tus archivos siguen en el disco. Reintenta en un momento.")}</span>
+              <Button size="sm" variant="secondary" onClick={() => void reload()}>
+                {w("Tentar de novo", "Try again", "Reintentar")}
+              </Button>
             </div>
-
-            {/* On-demand Spectrogram + ~16 kHz lossy source shelf-cut note */}
-            {selected.file_exists && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {selected.spectrogram_url ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    <img
-                      src={selected.spectrogram_url}
-                      alt={t.library.spectrogramAlt}
-                      style={{
-                        width: "100%",
-                        borderRadius: 6,
-                        border: "1px solid var(--line)",
-                      }}
-                    />
-                    {selected.details.lossy_cutoff_note && (
-                      <div
-                        style={{
-                          padding: "6px 10px",
-                          borderRadius: 6,
-                          border: "1px solid var(--warn)",
-                          color: "var(--warn)",
-                          fontSize: 12,
-                        }}
-                      >
-                        {selected.details.lossy_cutoff_note}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={loadingSpec}
-                    onClick={() => handleGenerateSpectrogram(selected)}
-                  >
-                    <Activity size={13} />{" "}
-                    {loadingSpec ? t.library.generatingSpectrogram : t.library.showSpectrogram}
-                  </Button>
-                )}
-              </div>
-            )}
-
-            <div
-              className="font-mono-num selectable"
-              style={{
-                fontSize: 11,
-                color: "var(--text-2)",
-                wordBreak: "break-all",
-                padding: "6px 8px",
-                borderRadius: 6,
-                background: "var(--surface-2)",
-              }}
-            >
-              {selected.primary_path}
+          )}
+          {state === "empty" && (
+            <div className="op-panel lib-state">
+              <strong>{t.library.empty}</strong>
+              <span>{w("O que você baixar aparece aqui, pronto para tocar e reaproveitar.", "What you download shows up here, ready to play and reuse.", "Lo que descargues aparece aquí, listo para reproducir y reutilizar.")}</span>
+              <Button size="sm" variant="primary" onClick={() => setActiveTab("download")}>
+                {w("Ir para Baixar", "Go to Download", "Ir a Descargar")}
+              </Button>
             </div>
-
-            {/* Action Buttons */}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {selected.file_exists && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => api.openFile(selected.primary_path)}
-                  >
-                    <ExternalLink size={13} /> {t.library.open}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => api.revealInExplorer(selected.primary_path)}
-                  >
-                    <FolderOpen size={13} /> {t.library.showInFolder}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setWsOpen((v) => !v)}
-                  >
-                    <Wrench size={13} /> {t.library.openInWorkshop}
-                  </Button>
-                </>
-              )}
+          )}
+          {state === "none" && (
+            <div className="op-panel lib-state">
+              <strong>
+                {search.trim()
+                  ? w(`Nada encontrado para “${search.trim()}”.`, `Nothing found for “${search.trim()}”.`, `No se encontró nada para “${search.trim()}”.`)
+                  : w("Nada deste tipo na Biblioteca.", "Nothing of this type in the Library.", "Nada de este tipo en la Biblioteca.")}
+              </strong>
               <Button
                 size="sm"
                 variant="secondary"
                 onClick={() => {
-                  setPendingUrlToLoad(selected.url);
-                  setActiveTab("download");
+                  setSearch("");
+                  setModeFilter("all");
                 }}
               >
-                <RefreshCw size={13} />{" "}
-                {selected.is_playlist_origin ? t.library.syncOrOther : t.library.downloadOther}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={async () => {
-                  if (selected.equivalent_cmd) {
-                    await navigator.clipboard.writeText(selected.equivalent_cmd);
-                    setCopiedCmd(true);
-                    setTimeout(() => setCopiedCmd(false), 1500);
-                  }
-                }}
-              >
-                <Copy size={13} /> {copiedCmd ? t.library.copied : t.library.command}
+                {w("Mostrar tudo", "Show everything", "Mostrar todo")}
               </Button>
             </div>
-
-            {/* Inline Standalone Workshop */}
-            {wsOpen && selected.file_exists && (
-              <div
-                style={{
-                  padding: 10,
-                  borderRadius: 8,
-                  background: "var(--surface-2)",
-                  border: "1px solid var(--line)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                }}
-              >
-                <div style={{ fontSize: 12, fontWeight: 700 }}>{t.library.workshopTitle}</div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {[-14, -16, -23].map((lufs) => (
-                    <Chip
-                      key={lufs}
-                      active={wsLoudnorm === lufs}
-                      onClick={() => setWsLoudnorm(lufs)}
-                    >
-                      {t.library.normalize(lufs)}
-                    </Chip>
-                  ))}
-                </div>
-                <Toggle
-                  checked={wsTrimSilence}
-                  onChange={setWsTrimSilence}
-                  label={t.library.trimSilence}
-                />
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={runningWs}
-                  onClick={() => handleStandaloneWorkshop(selected)}
-                >
-                  {runningWs ? t.library.processing : t.library.applyNow}
-                </Button>
-              </div>
-            )}
-
-            {/* Delete with confirmation */}
-            <div style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-              {confirmDeleteId === selected.id ? (
-                <div style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "space-between" }}>
-                  <span style={{ fontSize: 12, color: "var(--warn)" }}>
-                    {t.library.deleteFromDisk}
-                  </span>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={async () => {
-                        await api.deleteLibraryEntry(selected.id, false);
-                        setConfirmDeleteId(null);
-                        setSelected(null);
-                        reload();
-                      }}
-                    >
-                      {t.library.historyOnly}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="warn"
-                      onClick={async () => {
-                        await api.deleteLibraryEntry(selected.id, true);
-                        setConfirmDeleteId(null);
-                        setSelected(null);
-                        reload();
-                      }}
-                    >
-                      {t.library.deleteFile}
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setConfirmDeleteId(selected.id)}
-                >
-                  <Trash2 size={13} /> {t.library.removeOrDelete}
+          )}
+          {state === "list" && (
+            <div ref={listRef} role="listbox" aria-multiselectable={multi || undefined} aria-label={t.app.tabs.library} className="lib-list">
+              <Windowed items={entries} rowKey={e=>e.id} estimate={88} gap={8}>
+                {(entry) => (
+                  <LibraryRow
+                    entry={entry}
+                    selected={multi ? marked.has(entry.id) : selected?.id === entry.id}
+                    multi={multi}
+                    fresh={isFresh(entry, openedSet)}
+                    issue={issue(entry)}
+                    onActivate={activate}
+                    onToggle={toggle}
+                  />
+                )}
+              </Windowed>
+              {more && (
+                <Button className="lib-more" size="sm" variant="secondary" disabled={loadingMore} onClick={() => void reload(true)}>
+                  <StableLabel options={[w("Carregar mais","Load more","Cargar más"), w("Carregando…","Loading…","Cargando…")]} value={loadingMore ? w("Carregando…","Loading…","Cargando…") : w("Carregar mais","Load more","Cargar más")} />
                 </Button>
               )}
+              {error && entries.length > 0 && (
+                <small className="lib-detail-error" role="alert">
+                  {w("Não deu para carregar mais itens. Tente de novo.", "Couldn't load more items. Try again.", "No se pudieron cargar más elementos. Reintenta.")}
+                </small>
+              )}
             </div>
+          )}
+        </div>
+
+        {/* Right Column: the chosen item (or the selection), always the same width */}
+        {multi ? (
+          <SelectionDetail count={marked.size} paths={paths} onTags={() => editTags(paths)} onClear={() => setMarked(new Set())} />
+        ) : selected ? (
+          <LibraryDetail
+            key={selected.id}
+            entry={selected}
+            issue={issue(selected)}
+            entries={entries}
+            more={more}
+            select={setSelected}
+            nextPage={() => void reload(true, true)}
+            onTags={editTags}
+            onDownload={(url) => {
+              setPendingUrlToLoad(url);
+              setActiveTab("download");
+            }}
+            onRemoved={(id) => {
+              // Taken out where it is: the list keeps its pages and its scroll.
+              setEntries((prev) => prev.filter((e) => e.id !== id));
+              setSelected(null);
+            }}
+            onChanged={() => reload()}
+            onUpdated={(updated) => {
+              setSelected(updated);
+              setEntries((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+            }}
+          />
+        ) : state === "list" ? (
+          <div className="op-panel lib-detail lib-detail-placeholder">
+            {w("Escolha um item para ver os detalhes.", "Choose an item to see its details.", "Elige un elemento para ver los detalles.")}
           </div>
+        ) : (
+          <div aria-hidden="true" />
         )}
       </div>
     </div>
   );
-};
+});

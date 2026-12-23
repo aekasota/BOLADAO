@@ -1,12 +1,29 @@
 name: CI
 
-# Checks every push to main and every pull request on the three systems Boladão runs on: frontend
-# types and build, then the Rust tests.
+# Checks every push to main and every pull request on the systems Boladão runs on.
+#
+#   checks    cheap, on Linux: versions, frontend types, build, size budget and tests, Rust
+#             formatting and the workflow files. The expensive jobs only start if it passes.
+#   windows,  the Rust tests with the real engines (linux on x86_64 and ARM64). Every failure shows
+#   linux,    in one run: the tests don't stop at the first one, and each step after the build runs
+#   macos     even if another failed.
+#   packages  the Linux packages, built, installed and opened (linux-packages.yml).
+#
+# These runners are free on the public repository. On a private copy, a macOS minute costs ten Linux
+# minutes and a Windows one almost two, and each job is rounded up to a whole minute
+# (docs.github.com/billing/reference/actions-runner-pricing).
+#
+# scripts/ci-local.ps1 reads this file and runs the `run:` steps of the windows and linux jobs on the
+# owner's machine: keep those ids, and no expressions inside `run:`. Every action is pinned to a
+# commit, no secret is used, and Rust is the stable one, as in the release.
 
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
   pull_request:
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,13 +33,164 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 60
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      packages: ${{ steps.packages.outputs.changed }}
     steps:
-      - uses: actions/checkout@v7
+      # Two commits: a pull request is checked out as a merge, and its first parent is the base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      # On main the packages are always built. In a pull request, only when it changes what goes into
+      # them besides the app's own code: recipe, engines, dependencies and packaging settings.
+      - name: Does the pull request change the packages?
+        id: packages
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+          if grep -Eq '^(\.github/workflows/linux-packages\.yml|vendor/|package(-lock)?\.json|scripts/(fetch-binaries\.py|test-linux-package\.sh)|src-tauri/(Cargo\.(toml|lock)|build\.rs|tauri(\.linux)?\.conf\.json|linux/|icons/|capabilities/))' "$RUNNER_TEMP/changed.txt"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          components: rustfmt
+
+      # A manifest above the binary's version makes the updater reinstall in a loop.
+      - name: Versions agree
+        shell: bash
+        run: node scripts/build-check-versions.mjs 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - name: Rust formatting
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      # release.yml only runs on release day: a mistake in it has to show up before.
+      - name: Workflow files (actionlint)
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v$VERSION/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -no-color 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - name: Install frontend dependencies
+        if: ${{ !cancelled() }}
+        run: npm ci
+
+      - name: Frontend tests
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: npm test 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - name: Type-check and build the frontend
+        id: built
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: npm run build 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      # Ceilings of the desktop entry chunk and of the phone page scripts (scripts/build-budget.mjs).
+      - name: Bundle size budget
+        if: ${{ !cancelled() && steps.built.outcome == 'success' }}
+        shell: bash
+        run: node scripts/build-budget.mjs 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      # The job's page lists what failed, so nobody has to open or download a log. The check steps
+      # append their output to ci.log; this reads it. The other jobs reuse this step.
+      - &failures
+        name: What failed
+        if: failure()
+        shell: bash
+        run: |
+          touch "$RUNNER_TEMP/ci.log"
+          awk '
+            function clip(s) { return length(s) > 400 ? substr(s, 1, 400) "…" : s }
+            function place(s) { gsub(/\\/, "/", s); return s }
+            function error(s) { if (!(s in seen)) { seen[s]; errors[++e] = s } }
+            function warning(s) { if (!(s in seen)) { seen[s]; warnings[++w] = s } }
+            function flush() { if (message && kind == "error") error(message); message = "" }
+            { gsub(/\033\[[0-9;]*m/, ""); sub(/\r$/, "") }
+
+            # Cargo: which test file is running, compile errors and warnings with their place.
+            /^ +Running (unittests |tests)/ { target = place($2 == "unittests" ? $3 : $2) }
+            /^ +Doc-tests / { target = "doc-tests" }
+            /^(error|warning)(\[[A-Za-z0-9:_]+\])?: / {
+              flush()
+              if ($0 !~ /generated [0-9]+ warning|test failed, to rerun|targets? failed|could not compile|build failed, waiting|warnings are denied/) {
+                kind = /^error/ ? "error" : "warning"; message = $0
+              }
+            }
+            message && /^ *--> / {
+              if (kind == "error") error(message " (" place($2) ")"); else warning(message " (" place($2) ")")
+              message = ""
+            }
+            /^$/ { flush() }
+            /process didn.t exit successfully/ { error(target ": " $0) }
+
+            # libtest: what each failure printed, then the list of names, then the result.
+            /^test .* has been running for over / { slow[$2] = target }
+            /^test .* \.\.\. (ok|FAILED|ignored)/ { delete slow[$2] }
+            /^---- .* stdout ----$/ { test = $2; listing = 0; next }
+            /^failures:$/ { test = ""; listing = 1; names = 0; next }
+            /^test result: / {
+              for (i = 1; listing && i <= names; i++) {
+                id = target " › " name[i]
+                if (!(id in seen)) { seen[id]; failed[++f] = id; detail[f] = output[name[i]] }
+                delete output[name[i]]
+              }
+              test = ""; listing = 0
+            }
+            test && NF && !/RUST_BACKTRACE/ && lines[test] < 12 { lines[test]++; output[test] = output[test] "    " clip($0) "\n" }
+            listing && /^    [^ ]/ { name[++names] = substr($0, 5) }
+
+            # The cheap checks.
+            /^ *FAIL +[^ ]/ { sub(/^ *FAIL +/, ""); if (!($0 in seen)) { seen[$0]; failed[++f] = $0 } }
+            /: error TS[0-9]+: / { error($0) }
+            /^Diff in / { sub(/^Diff in /, ""); sub(/:$/, ""); sub(/^.*\/src-tauri\//, "src-tauri/"); error("cargo fmt: " $0) }
+            /^\.github\/workflows\/[^:]+:[0-9]+:[0-9]+: / { error($0) }
+            /^(Versões diferentes|Teto de tamanho estourado):$/ { title = $0; next }
+            title && /^  [^ ]/ { error(title $0); next }
+            { title = "" }
+
+            END {
+              flush()
+              print "### O que falhou em " ENVIRON["GITHUB_JOB"] " (" ENVIRON["RUNNER_OS"] " " ENVIRON["RUNNER_ARCH"] ")\n"
+              if (f) print "**Testes: " f "**\n"
+              for (i = 1; i <= f && i <= 100; i++) print "- `" failed[i] "`\n" (detail[i] ? "\n  ``````text\n" detail[i] "  ``````\n" : "")
+              for (t in slow) print "- `" slow[t] " › " t "` não terminou (passou de 60 s)\n"
+              if (e) print "**Erros: " e "**\n"
+              for (i = 1; i <= e && i <= 100; i++) print "- ``` " clip(errors[i]) " ```"
+              if (w) print "\n**Avisos do compilador: " w "**\n"
+              for (i = 1; i <= w && i <= 100; i++) print "- ``` " clip(warnings[i]) " ```"
+              if (!f && !e && !w) print "Nenhum teste ou erro conhecido na saída: a causa está no passo em vermelho."
+            }
+          ' "$RUNNER_TEMP/ci.log" >> "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    needs: checks
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -30,86 +198,134 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      # Embedded in the app, so it's built on each system, as in the release.
       - name: Type-check and build the frontend
-        run: npm run build
+        shell: bash
+        run: npm run build 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
-      - name: Frontend tests
-        run: npm test
-
-      # yt-dlp, Deno, FFmpeg and the WebView2 bootstrapper are embedded at build time.
-      - name: Cache engines
-        uses: actions/cache@v6
+      # yt-dlp, Deno, FFmpeg and the WebView2 bootstrapper are embedded at build time. Saved right
+      # after the download, not at the end of the job: a red run must not download it all again.
+      # The script always unpacks vendor/cache again, so vendor/bin doesn't need to be kept.
+      - name: Restore engines
+        id: engines
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             vendor/cache
-            vendor/bin
-          key: engines-${{ hashFiles('vendor/manifest.json', 'scripts/fetch-binaries.ps1') }}
+            vendor/bin/webview2
+          key: engines-windows-${{ hashFiles('vendor/manifest.json', 'scripts/fetch-binaries.ps1') }}
 
       - name: Fetch engines (pinned versions, checksums and signatures verified)
         shell: powershell
         run: ./scripts/fetch-binaries.ps1
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-
-      - name: Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
-
-  linux:
-    # 22.04: the oldest Ubuntu still supported, so the packages run on older systems too.
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: System libraries (WebKitGTK, tray, Secret Service)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install frontend dependencies
-        run: npm ci
-
-      - name: Type-check and build the frontend
-        run: npm run build
-
-      - name: Cache engines
-        uses: actions/cache@v6
+      - name: Save engines
+        if: steps.engines.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             vendor/cache
-            vendor/bin/x86_64-unknown-linux-gnu
-          key: engines-linux-${{ hashFiles('vendor/x86_64-unknown-linux-gnu.json', 'scripts/fetch-binaries.py') }}
+            vendor/bin/webview2
+          key: ${{ steps.engines.outputs.cache-primary-key }}
 
-      - name: Fetch engines (pinned versions, checksums verified)
-        run: python3 scripts/fetch-binaries.py x86_64-unknown-linux-gnu
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
+      # Only main saves: a pull request's cache serves nobody else, and the 10 GB are shared. A red
+      # run saves too, or every fix would recompile all the dependencies.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri -> target
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # What `cargo test` would build, apart from it: --keep-going shows the errors of every test file
+      # instead of the first one's.
+      - name: Compile the tests
+        id: compiled
+        timeout-minutes: 30
+        shell: bash
+        run: cargo build --locked --tests --keep-going --manifest-path src-tauri/Cargo.toml 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      # Cargo repeats the warnings of what it just compiled and fails if there is any. Nothing is
+      # compiled again, dependencies don't count and the cache stays valid (RUSTFLAGS="-D warnings"
+      # would rebuild everything). Apart from the build, so a warning doesn't keep the tests from
+      # running.
+      - name: No compiler warnings
+        if: ${{ !cancelled() && steps.compiled.outcome == 'success' }}
+        timeout-minutes: 10
+        shell: bash
+        run: CARGO_BUILD_WARNINGS=deny cargo build --locked --tests --keep-going --manifest-path src-tauri/Cargo.toml 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
       - name: Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+        if: ${{ !cancelled() && steps.compiled.outcome == 'success' }}
+        timeout-minutes: 15
+        shell: bash
+        run: cargo test --locked --no-fail-fast --manifest-path src-tauri/Cargo.toml 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
-  macos:
-    # GitHub retires each macOS image on a schedule (macos-14 went in November 2026). The runner's
-    # version doesn't limit where the app runs, so the job follows the newest image.
-    runs-on: macos-latest
-    timeout-minutes: 90
+      # Media paths that only exist with CPU encoders (2-pass x264 size limit, WebM/VP9, AV1 by SVT,
+      # x265) never run on the owner's machine: the tests named `media_ci_*` return at once unless
+      # BOLADAO_MEDIA_CI is set, and only these steps set it. BOLADAO_MEDIA_FFMPEG_DIR is the folder
+      # with the real ffmpeg and ffprobe. A filter that matches nothing passes, hence the grep.
+      - name: Media tests with the real FFmpeg
+        if: ${{ !cancelled() && steps.compiled.outcome == 'success' }}
+        timeout-minutes: 15
+        shell: bash
+        env:
+          BOLADAO_MEDIA_CI: "1"
+        run: |
+          [ "$GITHUB_ACTIONS" = true ] || { echo "Só no CI: estes testes codificam vídeo na CPU."; exit 0; }
+          export BOLADAO_MEDIA_FFMPEG_DIR="$GITHUB_WORKSPACE\\vendor\\bin\\ffmpeg"
+          cargo test --locked --no-fail-fast --manifest-path src-tauri/Cargo.toml media_ci_ -- --nocapture 2>&1 | tee "$RUNNER_TEMP/media.log" | tee -a "$RUNNER_TEMP/ci.log"
+          grep -Eq 'test result: ok\. [1-9][0-9]* passed' "$RUNNER_TEMP/media.log" || { echo "::error::Nenhum teste media_ci_ rodou."; exit 1; }
+
+      # The preview build the owner tests with has code of its own, part of it only on Windows.
+      - name: Rust check (local-preview)
+        if: ${{ !cancelled() && steps.compiled.outcome == 'success' }}
+        timeout-minutes: 20
+        shell: bash
+        run: CARGO_BUILD_WARNINGS=deny cargo check --locked --all-targets --keep-going --features local-preview --manifest-path src-tauri/Cargo.toml 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      # Here too, besides `checks`: the build scripts they cover run on Windows, with its paths and
+      # line endings. Nothing in them changes on a Mac.
+      - name: Frontend tests
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: npm test 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - *failures
+
+  linux:
+    needs: checks
+    name: linux (${{ matrix.arch }})
+    # 22.04: the oldest glibc the packages run on, so the tests use the same. GitHub turns these two
+    # images off on April 17, 2027 (see linux-packages.yml).
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      # One architecture failing must not hide the result of the other.
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            engines: engines-linux
+          # Same code, other engines: this is where the ARM64 yt-dlp, Deno and FFmpeg run.
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+            engines: engines-linux-aarch64
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - name: System libraries (WebKitGTK, tray, Secret Service)
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y -o Acquire::Retries=3 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -118,13 +334,106 @@ jobs:
         run: npm ci
 
       - name: Type-check and build the frontend
-        run: npm run build
+        shell: bash
+        run: npm run build 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      # Same keys and paths as linux-packages.yml, so each architecture keeps a single copy.
+      - name: Restore engines
+        id: engines
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/cache
+            vendor/bin/${{ matrix.arch }}-unknown-linux-gnu
+          key: ${{ matrix.engines }}-${{ hashFiles(format('vendor/{0}-unknown-linux-gnu.json', matrix.arch), 'scripts/fetch-binaries.py') }}
+
+      # With no argument, the ones of this machine's architecture.
+      - name: Fetch engines (pinned versions, checksums verified)
+        run: python3 scripts/fetch-binaries.py
+
+      - name: Save engines
+        if: steps.engines.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/cache
+            vendor/bin/${{ matrix.arch }}-unknown-linux-gnu
+          key: ${{ steps.engines.outputs.cache-primary-key }}
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Compile the tests
+        id: compiled
+        timeout-minutes: 25
+        shell: bash
+        run: cargo build --locked --tests --keep-going --manifest-path src-tauri/Cargo.toml 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - name: No compiler warnings
+        if: ${{ !cancelled() && steps.compiled.outcome == 'success' }}
+        timeout-minutes: 10
+        shell: bash
+        run: CARGO_BUILD_WARNINGS=deny cargo build --locked --tests --keep-going --manifest-path src-tauri/Cargo.toml 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - name: Rust tests
+        if: ${{ !cancelled() && steps.compiled.outcome == 'success' }}
+        timeout-minutes: 15
+        shell: bash
+        run: cargo test --locked --no-fail-fast --manifest-path src-tauri/Cargo.toml 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      # See the same step in the windows job.
+      - name: Media tests with the real FFmpeg
+        if: ${{ !cancelled() && steps.compiled.outcome == 'success' }}
+        timeout-minutes: 15
+        shell: bash
+        env:
+          BOLADAO_MEDIA_CI: "1"
+        run: |
+          [ "$GITHUB_ACTIONS" = true ] || { echo "Só no CI: estes testes codificam vídeo na CPU."; exit 0; }
+          BOLADAO_MEDIA_FFMPEG_DIR="$GITHUB_WORKSPACE/vendor/bin/$(rustc --print host-tuple)/ffmpeg/bin"
+          export BOLADAO_MEDIA_FFMPEG_DIR
+          cargo test --locked --no-fail-fast --manifest-path src-tauri/Cargo.toml media_ci_ -- --nocapture 2>&1 | tee "$RUNNER_TEMP/media.log" | tee -a "$RUNNER_TEMP/ci.log"
+          grep -Eq 'test result: ok\. [1-9][0-9]* passed' "$RUNNER_TEMP/media.log" || { echo "::error::Nenhum teste media_ci_ rodou."; exit 1; }
+
+      - *failures
+
+  macos:
+    needs: checks
+    # GitHub retires each macOS image on a schedule (macos-14 went in November 2026). The runner's
+    # version doesn't limit where the app runs, so the job follows the newest image.
+    runs-on: macos-latest
+    # Short on purpose: an hour stuck here costs as much as ten Linux hours.
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Type-check and build the frontend
+        shell: bash
+        run: npm run build 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
       # Real engines, as on the other systems: the tests check what gets embedded, and this is where
-      # the FFmpeg recipe of the release first runs. Compiling FFmpeg takes a while, so the cache
-      # keeps it, and the release workflow restores the same cache for Apple Silicon.
-      - name: Cache engines
-        uses: actions/cache@v6
+      # the FFmpeg recipe of the release first runs. Compiling FFmpeg takes three minutes, so the
+      # cache keeps it, and the release workflow restores the same cache for Apple Silicon.
+      - name: Restore engines
+        id: engines
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             vendor/cache
@@ -132,13 +441,50 @@ jobs:
           key: engines-macos-aarch64-${{ hashFiles('vendor/aarch64-apple-darwin.json', 'vendor/ffmpeg-sources.json', 'scripts/fetch-binaries.py', 'scripts/build-ffmpeg-macos.sh') }}
 
       - name: Fetch engines (pinned versions, checksums verified, FFmpeg built from source)
+        timeout-minutes: 15
         run: python3 scripts/fetch-binaries.py aarch64-apple-darwin
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Save engines
+        if: steps.engines.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/cache
+            vendor/bin/aarch64-apple-darwin
+          key: ${{ steps.engines.outputs.cache-primary-key }}
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri -> target
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Compile the tests
+        id: compiled
+        timeout-minutes: 15
+        shell: bash
+        run: cargo build --locked --tests --keep-going --manifest-path src-tauri/Cargo.toml 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - name: No compiler warnings
+        if: ${{ !cancelled() && steps.compiled.outcome == 'success' }}
+        timeout-minutes: 5
+        shell: bash
+        run: CARGO_BUILD_WARNINGS=deny cargo build --locked --tests --keep-going --manifest-path src-tauri/Cargo.toml 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
       - name: Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+        if: ${{ !cancelled() && steps.compiled.outcome == 'success' }}
+        timeout-minutes: 10
+        shell: bash
+        run: cargo test --locked --no-fail-fast --manifest-path src-tauri/Cargo.toml 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - *failures
+
+  # Alongside the tests, not after them: a broken package and a broken test show in the same run.
+  packages:
+    needs: checks
+    if: github.event_name != 'pull_request' || needs.checks.outputs.packages == 'true'
+    uses: ./.github/workflows/linux-packages.yml

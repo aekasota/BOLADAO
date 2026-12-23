@@ -14,6 +14,12 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $RepoRoot
 
 try {
+    # As cinco fontes de versão precisam bater: um latest.json acima da versão do binário
+    # faz o atualizador reinstalar o mesmo build em loop.
+    & node (Join-Path $PSScriptRoot "build-check-versions.mjs")
+    if ($LASTEXITCODE -ne 0) { throw "Versões diferentes entre package.json, package-lock.json, Cargo.toml, Cargo.lock e tauri.conf.json" }
+    $Version = (Get-Content (Join-Path $RepoRoot "src-tauri\tauri.conf.json") -Raw | ConvertFrom-Json).version
+
     if (-not (Test-Path "vendor\bin\ytdlp\yt-dlp.exe") -or
         -not (Test-Path "vendor\bin\deno\deno.exe") -or
         -not (Test-Path "vendor\bin\ffmpeg\ffmpeg.exe")) {
@@ -87,7 +93,6 @@ try {
         & npx tauri signer sign -f $KeyPath $FinalInstaller | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Falha ao assinar o instalador para a atualização automática" }
 
-        $Version = (Get-Content (Join-Path $RepoRoot "src-tauri\tauri.conf.json") -Raw | ConvertFrom-Json).version
         $Signature = (Get-Content "$FinalInstaller.sig" -Raw).Trim()
         $Json = [ordered]@{
             version   = $Version

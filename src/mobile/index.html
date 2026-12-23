@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR" spellcheck="false">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- interactive-widget: Chrome and Firefox on Android shrink the layout for the keyboard, so the
+         focused field stays above it; Safari ignores it and scrolls by itself. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="referrer" content="no-referrer" />
+    <!-- Updated to the desktop theme's --bg once the session loads. -->
+    <meta name="theme-color" content="#0E0E10" />
+    <!-- PINs, sizes and addresses are not phone numbers. -->
+    <meta name="format-detection" content="telephone=no, date=no, email=no, address=no" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../../src-tauri/icons/32x32.png" />
+    <link rel="apple-touch-icon" href="../../src-tauri/icons/128x128@2x.png" />
+    <title>Boladão</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/main.tsx"></script>
+  </body>
+</html>

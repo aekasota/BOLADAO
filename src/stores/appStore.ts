@@ -20,6 +20,7 @@ export interface RippleEvent {
 interface AppUiState {
   activeTab: AppTab;
   settingsSection: string;
+  pendingDiagnostic: boolean;
   stageRect: StageRect;
   urlTargetCenter: { x: number; y: number };
   dragOverActive: boolean;
@@ -40,6 +41,7 @@ interface AppUiState {
 export const useAppStore = create<AppUiState>((set) => ({
   activeTab: "download",
   settingsSection: "folders",
+  pendingDiagnostic: false,
   stageRect: { x: 0, y: 44, width: 1120, height: 260 },
   urlTargetCenter: { x: 560, y: 150 },
   dragOverActive: false,
@@ -78,6 +80,7 @@ export const useAppStore = create<AppUiState>((set) => ({
     set((prev) => ({
       activeTab: tab,
       settingsSection: settingsSection ?? prev.settingsSection,
+      pendingDiagnostic: false,
     })),
   setStageRect: (stageRect) => set({ stageRect }),
   setUrlTargetCenter: (x, y) => set({ urlTargetCenter: { x, y } }),

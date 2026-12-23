@@ -1,13 +1,21 @@
 name: Release (Linux e macOS)
 
 # The Windows installer is built and signed locally (scripts/build-installer.ps1) and goes up with
-# `gh release create`. Once the release is published, this workflow builds the Linux (AppImage and
-# .deb) and macOS (universal .dmg) packages and attaches them to the same release.
+# `gh release create`. Once the release is published, this workflow adds the Linux packages
+# (AppImage, .deb and .rpm, for x86_64 and ARM64) and the macOS one (universal .dmg) to it. They are
+# built and tested by linux-packages.yml, which the CI also runs, and by macos-package.yml, which has
+# to be run by hand before a release. The jobs here only sign and attach.
 #
-# Automatic updates: with the TAURI_SIGNING_PRIVATE_KEY secret set (the contents of the same
-# updater.key that signs the Windows installer), each package is signed and the release also gets
-# latest-linux-x86_64.json and latest-macos.json. Without it, the packages still go up, but the
-# apps installed from them do not update themselves.
+# Automatic updates: the TAURI_SIGNING_PRIVATE_KEY secret (the contents of the same updater.key
+# that signs the Windows installer) signs each AppImage and the macOS package, and the release also
+# gets latest-linux-x86_64.json, latest-linux-aarch64.json and latest-macos.json. Only the signing
+# steps see the secret. Without it the workflow fails before building: packages without a manifest
+# would leave the installed apps without updates.
+#
+# Each system goes up whole or not at all: Linux only once both architectures passed every test,
+# signed and checked against the key inside the app. The last job lists what the release is missing;
+# "Re-run failed jobs" then finishes it without building again what is ready.
+# The tag must match the version of the five manifests (scripts/build-check-versions.mjs).
 
 on:
   release:
@@ -15,165 +23,191 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag of an existing release (for example, v1.3.0)
+        description: Tag of an existing release, from v2.0.0 on
         required: true
 
 permissions:
-  contents: write
+  contents: read
+
+# Two runs for the same release would replace each other's files.
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
 
 env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
-  CARGO_PROFILE_RELEASE_LTO: thin
 
 jobs:
-  linux:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 90
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.commit.outputs.sha }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Signing key is required
+        env:
+          # Only whether it is there: this job has no use for the key.
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != true ]; then
+            echo "::error::Sem o segredo TAURI_SIGNING_PRIVATE_KEY: os pacotes sairiam sem atualização automática."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.TAG }}
+          persist-credentials: false
 
-      - name: System libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev file
+      - name: Tag matches the app version
+        run: node scripts/build-check-versions.mjs "$TAG"
 
-      - uses: actions/setup-node@v7
+      # Every job builds this commit, even if the tag moves while they run.
+      - name: Commit of the tag
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  linux-packages:
+    needs: check
+    uses: ./.github/workflows/linux-packages.yml
+    with:
+      ref: ${{ needs.check.outputs.commit }}
+      upload: true
+
+  linux:
+    needs: [check, linux-packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
 
-      - run: npm ci
+      # Only the Tauri signer is needed, and no package's install script runs in this job.
+      - run: npm ci --ignore-scripts
 
-      - name: Cache engines
-        uses: actions/cache@v6
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: |
-            vendor/cache
-            vendor/bin/x86_64-unknown-linux-gnu
-          key: engines-linux-${{ hashFiles('vendor/x86_64-unknown-linux-gnu.json', 'scripts/fetch-binaries.py') }}
+          pattern: linux-*
+          path: out
+          merge-multiple: true
 
-      - name: Engines (pinned versions, checksums verified)
-        run: python3 scripts/fetch-binaries.py x86_64-unknown-linux-gnu
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-
-      - name: Build AppImage and .deb
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: 1
-          NO_STRIP: true
-        run: npx tauri build --bundles appimage,deb
-
-      - name: Name the packages
-        run: |
-          mkdir -p out
-          cp src-tauri/target/release/bundle/appimage/*.AppImage out/Boladao-linux-x86_64.AppImage
-          cp src-tauri/target/release/bundle/deb/*.deb out/Boladao-linux-amd64.deb
-
-      - name: Attach to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" out/* --clobber
-
-      # After the packages, so a signing problem never keeps them off the release, and the
-      # manifest only appears once the file it points to is there.
       - name: Sign for automatic updates
         env:
-          GH_TOKEN: ${{ github.token }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "Sem TAURI_SIGNING_PRIVATE_KEY: pacotes sem atualização automática."
-            exit 0
-          fi
           # A key saved with a line break at the end is no longer valid base64.
           TAURI_SIGNING_PRIVATE_KEY="$(printf '%s' "$TAURI_SIGNING_PRIVATE_KEY" | tr -d '\r\n ')"
           export TAURI_SIGNING_PRIVATE_KEY
-          npx tauri signer sign out/Boladao-linux-x86_64.AppImage > /dev/null
-          node scripts/update-manifest.mjs "$TAG" Boladao-linux-x86_64.AppImage out/Boladao-linux-x86_64.AppImage.sig out/latest-linux-x86_64.json
-          gh release upload "$TAG" out/latest-linux-x86_64.json --clobber
+          for arch in x86_64 aarch64; do
+            npx tauri signer sign "out/Boladao-linux-$arch.AppImage" > /dev/null
+          done
+
+      - name: Update manifests, checked as the installed apps will
+        run: |
+          mkdir -p manifests
+          for arch in x86_64 aarch64; do
+            app="Boladao-linux-$arch.AppImage"
+            node scripts/update-manifest.mjs "$TAG" "$app" "out/$app.sig" "manifests/latest-linux-$arch.json"
+            node scripts/build-verify-update.mjs "manifests/latest-linux-$arch.json" "out/$app"
+          done
+
+      # The manifests go last, so each one only appears once the file it points to is there.
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "$TAG" --clobber \
+            out/Boladao-linux-x86_64.AppImage out/Boladao-linux-amd64.deb out/Boladao-linux-x86_64.rpm \
+            out/Boladao-linux-aarch64.AppImage out/Boladao-linux-arm64.deb out/Boladao-linux-aarch64.rpm
+          gh release upload "$TAG" --clobber manifests/latest-linux-x86_64.json manifests/latest-linux-aarch64.json
+
+  macos-package:
+    needs: check
+    uses: ./.github/workflows/macos-package.yml
+    with:
+      ref: ${{ needs.check.outputs.commit }}
+      upload: true
 
   macos:
-    # The oldest macOS the app runs on comes from MACOSX_DEPLOYMENT_TARGET, not from the runner, so
-    # the job follows GitHub's newest image instead of a pinned one that gets retired.
-    runs-on: macos-latest
-    timeout-minutes: 150
-    env:
-      MACOSX_DEPLOYMENT_TARGET: "12.0"
+    needs: [check, macos-package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
-      # FFmpeg is compiled from its sources for each architecture. The Apple Silicon cache is the
-      # same one the CI fills on main, so a release usually only compiles the Intel copy.
-      - name: Cache engines (Apple Silicon)
-        uses: actions/cache@v6
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: |
-            vendor/cache
-            vendor/bin/aarch64-apple-darwin
-          key: engines-macos-aarch64-${{ hashFiles('vendor/aarch64-apple-darwin.json', 'vendor/ffmpeg-sources.json', 'scripts/fetch-binaries.py', 'scripts/build-ffmpeg-macos.sh') }}
+          name: macos-packages
+          path: out
 
-      - name: Cache engines (Intel)
-        uses: actions/cache@v6
-        with:
-          path: vendor/bin/x86_64-apple-darwin
-          key: engines-macos-x86_64-${{ hashFiles('vendor/x86_64-apple-darwin.json', 'vendor/ffmpeg-sources.json', 'scripts/fetch-binaries.py', 'scripts/build-ffmpeg-macos.sh') }}
-
-      - name: Engines for Apple Silicon and Intel
+      - name: Sign for automatic updates
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          python3 scripts/fetch-binaries.py aarch64-apple-darwin
-          python3 scripts/fetch-binaries.py x86_64-apple-darwin
+          TAURI_SIGNING_PRIVATE_KEY="$(printf '%s' "$TAURI_SIGNING_PRIVATE_KEY" | tr -d '\r\n ')"
+          export TAURI_SIGNING_PRIVATE_KEY
+          npx tauri signer sign out/Boladao-macos.app.tar.gz > /dev/null
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-
-      - name: Build the universal app and .dmg
-        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
-
-      - name: Name the packages
+      - name: Update manifest, checked as the installed apps will
         run: |
-          mkdir -p out
-          bundle=src-tauri/target/universal-apple-darwin/release/bundle
-          cp "$bundle"/dmg/*.dmg out/Boladao-macos.dmg
-          tar -czf out/Boladao-macos.app.tar.gz -C "$bundle/macos" "$(ls "$bundle/macos")"
+          mkdir -p manifests
+          node scripts/update-manifest.mjs "$TAG" Boladao-macos.app.tar.gz out/Boladao-macos.app.tar.gz.sig manifests/latest-macos.json
+          node scripts/build-verify-update.mjs manifests/latest-macos.json out/Boladao-macos.app.tar.gz
 
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" out/* --clobber
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "$TAG" --clobber out/Boladao-macos.dmg out/Boladao-macos.app.tar.gz
+          gh release upload "$TAG" --clobber manifests/latest-macos.json
 
-      - name: Sign for automatic updates
+  # A failed job above leaves the published release without that system. This one says so by name.
+  complete:
+    needs: [check, linux, macos]
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The release has every file
         env:
           GH_TOKEN: ${{ github.token }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "Sem TAURI_SIGNING_PRIVATE_KEY: pacotes sem atualização automática."
-            exit 0
+          gh release view "$TAG" --json assets --jq '.assets[] | select(.state == "uploaded") | .name' > assets.txt
+          missing=
+          for file in \
+            Boladao-Instalador.exe latest.json \
+            Boladao-linux-x86_64.AppImage Boladao-linux-amd64.deb Boladao-linux-x86_64.rpm latest-linux-x86_64.json \
+            Boladao-linux-aarch64.AppImage Boladao-linux-arm64.deb Boladao-linux-aarch64.rpm latest-linux-aarch64.json \
+            Boladao-macos.dmg Boladao-macos.app.tar.gz latest-macos.json
+          do
+            grep -Fxq "$file" assets.txt || missing="$missing $file"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::A release $TAG está no ar sem:$missing. Corrija a causa e use \"Re-run failed jobs\"."
+            exit 1
           fi
-          TAURI_SIGNING_PRIVATE_KEY="$(printf '%s' "$TAURI_SIGNING_PRIVATE_KEY" | tr -d '\r\n ')"
-          export TAURI_SIGNING_PRIVATE_KEY
-          npx tauri signer sign out/Boladao-macos.app.tar.gz > /dev/null
-          node scripts/update-manifest.mjs "$TAG" Boladao-macos.app.tar.gz out/Boladao-macos.app.tar.gz.sig out/latest-macos.json
-          gh release upload "$TAG" out/latest-macos.json --clobber
+          echo "A release $TAG está completa."

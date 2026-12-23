@@ -1,0 +1,163 @@
+/* Phone page: "Send to computer". The desktop Phones panel has its own styles
+   (src/app/phone/phone.css). */
+/* The section is one Disclosure: the title row opens it; the body lays out the steps. */
+.x-section > .ui-disclosure-summary {
+  min-height: 44px;
+}
+.x-section > .ui-disclosure-summary .section-title {
+  flex: 0 1 auto;
+}
+.x-badge {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: var(--fw-body);
+}
+.x-section > .ui-disclosure-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 6px;
+}
+.x-section > .ui-disclosure-body > small {
+  display: block;
+  line-height: 1.4;
+}
+.exchange :where(button:not(.ui-disclosure-summary):not(.transport *)) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  padding: 6px 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: var(--fw-action);
+  font-stretch: var(--stretch-action);
+}
+.exchange button[aria-pressed="true"],
+.exchange button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.exchange button.text-action {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: 14px;
+}
+.x-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.x-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.x-row input {
+  width: 30%;
+  padding: 6px;
+}
+.exchange .x-row > input {
+  flex: 1;
+  min-width: 0;
+}
+.exchange .x-row > button {
+  min-width: 48px;
+}
+.exchange .x-row > button[aria-label] {
+  min-width: 44px;
+}
+.x-list {
+  display: grid;
+  gap: 10px;
+  max-height: 320px;
+  max-height: min(40svh, 320px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+}
+.x-list li {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.x-list li + li {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.x-file {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.x-file span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.x-file code {
+  flex: none;
+  color: var(--text-2);
+}
+.transfer-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 18px;
+  color: var(--text-2);
+}
+.x-formats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+}
+.x-formats > button {
+  padding-inline: 4px;
+}
+.x-loading {
+  min-height: 160px;
+}
+.mobile-cut {
+  display: block;
+  width: 100%;
+  max-height: 210px;
+  max-height: min(210px, 32svh);
+  background: var(--media-bg);
+  border-radius: 9px;
+}
+.exchange .m-cut-field {
+  flex: 1;
+  display: grid;
+  min-width: 80px;
+  gap: 5px;
+}
+.exchange .m-cut-field input,
+.exchange .m-cut-field button {
+  width: 100%;
+  min-width: 0;
+}
+.exchange .m-cut-field button {
+  padding: 5px 3px;
+  font-size: 12px;
+}

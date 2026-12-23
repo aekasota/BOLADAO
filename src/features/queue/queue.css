@@ -1,0 +1,263 @@
+/* Queue rows: format tag, figures with reserved widths, details, log and the row menu. */
+
+/* Group titles never sit straight on the shader: a status-chip surface keeps them at 4.5:1. */
+.queue-group-title {
+  align-self: flex-start;
+  height: 24px;
+  margin-top: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.queue-group-title > span {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "1080p MP4": the same tag as the language code in the status bar. */
+.queue-tag {
+  flex: none;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* Wait reason and scheduled time under the state line: secondary text, not the browser's small. */
+[data-job-row-id] small {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+/* Speed, time left, size, percent: each keeps its width while the numbers tick. */
+.queue-figures {
+  display: flex;
+  gap: 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.queue-pct {
+  min-width: 4ch;
+  text-align: right;
+}
+
+.queue-chevron {
+  transition: transform var(--dur-small) var(--ease-out);
+}
+.queue-chevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+.queue-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.queue-stepper > span {
+  margin-right: 2px;
+  font-size: var(--fs-body);
+  color: var(--text-2);
+}
+.queue-stepper > b {
+  min-width: 2ch;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-strong);
+  text-align: center;
+}
+
+.queue-details {
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.queue-error {
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--warn);
+  border-radius: var(--control-r);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+.queue-error-text {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.queue-error-text > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warn);
+}
+.queue-error-text strong {
+  display: block;
+  font-size: var(--fs-body);
+  line-height: var(--lh-strong);
+  font-weight: var(--fw-strong);
+  color: var(--warn);
+}
+.queue-error-text span {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+.queue-error-actions,
+.queue-details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.queue-details-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.queue-path {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.queue-log {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 168px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--control-r);
+  background: var(--bg);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* Right-click menu of a row: the app's 34 px menu rows, with a visible keyboard highlight. */
+.queue-menu {
+  min-width: 208px;
+  padding: 6px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.queue-menu-item {
+  height: var(--menu-row-h);
+  padding: 0 10px;
+  border-radius: var(--menu-row-r);
+  display: flex;
+  align-items: center;
+  color: var(--text);
+  font-size: var(--fs-body);
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+}
+.queue-menu-item[data-highlighted] {
+  background: var(--surface-2);
+}
+
+[data-reduce-motion="true"] .queue-chevron {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .queue-chevron {
+    transition: none;
+  }
+}
+
+/* Queue: the original kept after a failed Workshop step (6.7). */
+.retained-original {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--warn);
+  border-radius: var(--control-r);
+  background: var(--surface-2);
+}
+.retained-original small {
+  flex: 1 1 220px;
+  font-size: var(--fs-small);
+  color: var(--text);
+}
+
+/* Reordering: the row being held fades in place, its title follows the pointer, and a line shows
+   where the job will land. */
+[data-job-row-id] > * {
+  transition: opacity var(--dur-small) var(--ease-out);
+}
+[data-job-row-id][data-held] > * {
+  opacity: 0.35;
+}
+.queue-held {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  cursor: grabbing;
+  touch-action: none;
+}
+.queue-held-line,
+.queue-held-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.queue-held-line {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text);
+  /* It crosses the shader, whose colors are the theme's own: the edge keeps it readable there. */
+  box-shadow: 0 0 0 2px var(--surface-1);
+}
+.queue-held-tag {
+  max-width: 320px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
+  color: var(--text);
+  font-size: var(--fs-small);
+  line-height: 30px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

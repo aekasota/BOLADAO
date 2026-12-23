@@ -3,7 +3,7 @@ import { Check, Languages } from "lucide-react";
 import { HTML_LANG, Lang, LANGS, LANGUAGE_NAMES, useSystemLanguage, useT } from "../i18n";
 import { useSettingsStore } from "../stores/settingsStore";
 import { OS_NAME } from "../lib/platform";
-import { Popover, Toggle } from "../ui/Primitives";
+import { Popover, Toggle, Tooltip } from "../ui/Primitives";
 
 /**
  * Status-bar chip with the interface language. It follows the system until the user picks a
@@ -24,16 +24,18 @@ export const LanguageChip: React.FC = () => {
 
   return (
     <Popover.Root>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          className="font-mono-num status-chip"
-          aria-label={t.app.language.chipAria(LANGUAGE_NAMES[current])}
-        >
-          <Languages size={12} aria-hidden="true" />
-          {current.toUpperCase()}
-        </button>
-      </Popover.Trigger>
+      <Tooltip content={t.app.language.title}>
+        <Popover.Trigger asChild>
+          <button
+            type="button"
+            className="font-mono-num status-chip"
+            aria-label={t.app.language.chipAria(LANGUAGE_NAMES[current])}
+          >
+            <Languages size={12} aria-hidden="true" />
+            {current.toUpperCase()}
+          </button>
+        </Popover.Trigger>
+      </Tooltip>
       <Popover.Portal>
         <Popover.Content side="top" align="end" sideOffset={8} className="op-panel lang-pop">
           <div className="lang-pop-title">{t.app.language.title}</div>

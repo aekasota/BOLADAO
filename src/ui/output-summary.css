@@ -1,0 +1,35 @@
+.output-summary {
+  width: 100%;
+  min-width: 0;
+  font-size: var(--fs-small);
+  text-align: left;
+}
+/* Same summary as the sections beside it (Extras, Oficina, Agendar): 13 px, strong, a 13 px icon */
+.output-summary > .ui-disclosure-summary {
+  font-size: var(--fs-md);
+}
+.output-summary > .ui-disclosure-summary svg:not(.ui-disclosure-chevron) {
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+.output-summary ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  max-height: min(14rem, 35vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.output-summary li {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  padding: 6px 2px;
+}
+.output-summary li small {
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+.compose .output-summary > .ui-disclosure-summary {
+  min-height: 44px;
+}

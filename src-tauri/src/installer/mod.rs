@@ -84,10 +84,8 @@ pub fn detect_launch_mode() -> LaunchMode {
                 .parent()
                 .map(Path::to_path_buf)
                 .unwrap_or_else(default_install_dir);
-            let temp_exe = env::temp_dir().join(format!(
-                "Boladao-Uninstall-{}.exe",
-                Uuid::new_v4().simple()
-            ));
+            let temp_exe =
+                env::temp_dir().join(format!("Boladao-Uninstall-{}.exe", Uuid::new_v4().simple()));
             if copy_clean_executable(&cur_exe, &temp_exe).is_ok() {
                 #[cfg(windows)]
                 {
@@ -150,7 +148,13 @@ pub fn ensure_webview2_or_bootstrap() -> bool {
 
 /// Copies `src_exe` to `dst_exe`, stripping the 16-byte `BOLADAO_INSTALL!` trailer if present so the installed binary opens in normal App mode.
 pub fn copy_clean_executable(src_exe: &Path, dst_exe: &Path) -> Result<(), String> {
-    let meta = fs::metadata(src_exe).map_err(|e| tr!("Erro lendo executável: {e}", "Error reading the executable: {e}", "Error al leer el ejecutable: {e}"))?;
+    let meta = fs::metadata(src_exe).map_err(|e| {
+        tr!(
+            "Erro ao ler o executável: {e}",
+            "Error reading the executable: {e}",
+            "Error al leer el ejecutable: {e}"
+        )
+    })?;
     let copy_len = if has_installer_magic(src_exe) {
         meta.len().saturating_sub(16)
     } else {
@@ -160,35 +164,51 @@ pub fn copy_clean_executable(src_exe: &Path, dst_exe: &Path) -> Result<(), Strin
     if let Some(parent) = dst_exe.parent() {
         fs::create_dir_all(parent).map_err(|e| {
             let dir = parent.display();
-            tr!("Erro criando pasta {dir}: {e}", "Error creating folder {dir}: {e}", "Error al crear la carpeta {dir}: {e}")
+            tr!(
+                "Erro ao criar a pasta {dir}: {e}",
+                "Error creating folder {dir}: {e}",
+                "Error al crear la carpeta {dir}: {e}"
+            )
         })?;
     }
 
     let tmp_dst = dst_exe.with_extension("exe.installing");
     {
-        let src_file = File::open(src_exe).map_err(|e| tr!("Erro abrindo origem: {e}", "Error opening the source: {e}", "Error al abrir el origen: {e}"))?;
-        let dst_file = File::create(&tmp_dst)
-            .map_err(|e| {
-                let path = tmp_dst.display();
-                tr!("Erro criando {path}: {e}", "Error creating {path}: {e}", "Error al crear {path}: {e}")
-            })?;
+        let src_file = File::open(src_exe).map_err(|e| {
+            tr!(
+                "Erro ao abrir a origem: {e}",
+                "Error opening the source: {e}",
+                "Error al abrir el origen: {e}"
+            )
+        })?;
+        let dst_file = File::create(&tmp_dst).map_err(|e| {
+            let path = tmp_dst.display();
+            tr!(
+                "Erro ao criar {path}: {e}",
+                "Error creating {path}: {e}",
+                "Error al crear {path}: {e}"
+            )
+        })?;
         let mut reader = BufReader::with_capacity(512 * 1024, src_file.take(copy_len));
         let mut writer = BufWriter::with_capacity(512 * 1024, dst_file);
-        std::io::copy(&mut reader, &mut writer)
-            .map_err(|e| tr!("Erro copiando binário: {e}", "Error copying the binary: {e}", "Error al copiar el binario: {e}"))?;
-        writer
-            .flush()
-            .map_err(|e| tr!("Erro gravando binário no disco: {e}", "Error writing the binary to disk: {e}", "Error al escribir el binario en el disco: {e}"))?;
-    }
-
-    if dst_exe.exists() && fs::remove_file(dst_exe).is_err() {
-        // Attempt to close running app instance in destination if upgrading
-        close_other_boladao_instances();
-        std::thread::sleep(std::time::Duration::from_millis(350));
-        let _ = fs::remove_file(dst_exe);
+        std::io::copy(&mut reader, &mut writer).map_err(|e| {
+            tr!(
+                "Erro ao copiar o executável: {e}",
+                "Error copying the binary: {e}",
+                "Error al copiar el binario: {e}"
+            )
+        })?;
+        writer.flush().map_err(|e| {
+            tr!(
+                "Erro ao gravar o executável no disco: {e}",
+                "Error writing the binary to disk: {e}",
+                "Error al escribir el binario en el disco: {e}"
+            )
+        })?;
     }
 
     fs::rename(&tmp_dst, dst_exe).map_err(|e| {
+        let _ = fs::remove_file(&tmp_dst);
         let path = dst_exe.display();
         tr!(
             "Não foi possível atualizar {path} (feche o Boladão se estiver aberto): {e}",
@@ -198,18 +218,215 @@ pub fn copy_clean_executable(src_exe: &Path, dst_exe: &Path) -> Result<(), Strin
     })
 }
 
-fn close_other_boladao_instances() {
+/// Whether two paths name the same file. Windows ignores case, and a path may come with `.`
+/// segments or the `\\?\` prefix.
+fn same_file_path(a: &Path, b: &Path) -> bool {
+    match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => {
+            let plain = |p: &Path| {
+                p.to_string_lossy()
+                    .trim_end_matches(['\\', '/'])
+                    .to_lowercase()
+            };
+            plain(a) == plain(b)
+        }
+    }
+}
+
+/// Closes the processes running from `exe` and waits for them to exit. Matching by full path,
+/// never by image name, spares this process and any other copy of the Boladão: a portable one, a
+/// preview, a build in another folder.
+fn close_instances_running(exe: &Path) {
+    #[cfg(windows)]
+    unsafe {
+        use std::os::windows::ffi::OsStringExt;
+        use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+        use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+            TH32CS_SNAPPROCESS,
+        };
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
+            PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+            PROCESS_TERMINATE,
+        };
+
+        let Some(name) = exe.file_name().map(|n| n.to_string_lossy().to_lowercase()) else {
+            return;
+        };
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE || snap.is_null() {
+            return;
+        }
+        // The image name narrows the list; the full path decides.
+        let mut candidates = Vec::new();
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        if Process32FirstW(snap, &mut entry) != 0 {
+            loop {
+                let len = entry
+                    .szExeFile
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(entry.szExeFile.len());
+                let image = String::from_utf16_lossy(&entry.szExeFile[..len]).to_lowercase();
+                if image == name && entry.th32ProcessID != std::process::id() {
+                    candidates.push(entry.th32ProcessID);
+                }
+                if Process32NextW(snap, &mut entry) == 0 {
+                    break;
+                }
+            }
+        }
+        CloseHandle(snap);
+
+        for pid in candidates {
+            let process = OpenProcess(
+                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | PROCESS_SYNCHRONIZE,
+                0,
+                pid,
+            );
+            if process.is_null() {
+                continue;
+            }
+            let mut buf = [0u16; 1024];
+            let mut size = buf.len() as u32;
+            let runs_from_exe = QueryFullProcessImageNameW(
+                process,
+                PROCESS_NAME_WIN32,
+                buf.as_mut_ptr(),
+                &mut size,
+            ) != 0
+                && buf.get(..size as usize).is_some_and(|path| {
+                    same_file_path(Path::new(&std::ffi::OsString::from_wide(path)), exe)
+                });
+            if runs_from_exe && TerminateProcess(process, 1) != 0 {
+                WaitForSingleObject(process, 5000);
+            }
+            CloseHandle(process);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = exe;
+}
+
+/// Arguments that start the installer, the uninstaller or the setup step instead of the app.
+pub fn setup_requested(args: &[String]) -> bool {
+    args.iter().skip(1).any(|arg| {
+        matches!(
+            arg.as_str(),
+            "--installer" | "--uninstall" | "--uninstall-from-temp" | "--setup-init"
+        )
+    })
+}
+
+/// Removes what the installer and the updates put in the install folder, and the folder itself
+/// when nothing else is left in it.
+fn remove_installed_files(install_dir: &Path) {
+    for exe in ["Boladão.exe", "boladao.exe"] {
+        let path = install_dir.join(exe);
+        // Left by a self-update (`.old`) or by an install or update cut short (`.installing`).
+        for leftover in [
+            path.with_extension("exe.old"),
+            path.with_extension("exe.installing"),
+        ] {
+            let _ = fs::remove_file(leftover);
+        }
+        let _ = fs::remove_file(path);
+    }
+    let _ = fs::remove_file(install_dir.join("uninstall.exe"));
+    let _ = fs::remove_dir(install_dir);
+}
+
+/// Removes the extracted engines (~360 MB), the caches and a downloaded update, keeping the
+/// queue, the Library and the settings.
+fn remove_engines_and_caches(local_dir: &Path) {
+    for dir in ["bin", "cache", "updates"] {
+        let _ = fs::remove_dir_all(local_dir.join(dir));
+    }
+}
+
+/// Tauri's WebView2 profile, `%LOCALAPPDATA%\<identifier>`: the interface's `localStorage` (custom
+/// shortcuts, favourite recipes, the bell, the "what's new" marks) and its caches.
+const WEBVIEW_PROFILE: &str = "br.boladao.desktop";
+
+fn webview_profile_dir() -> Option<PathBuf> {
+    app_local_dir()
+        .parent()
+        .map(|local| local.join(WEBVIEW_PROFILE))
+}
+
+/// The uninstaller's own WebView2 folder, in the temp folder: it must not hold the app's profile,
+/// which it may delete. `close_and_cleanup_temp_uninstaller` removes it after it exits.
+pub fn uninstaller_webview_dir() -> PathBuf {
+    env::temp_dir().join(format!("Boladao-Desinstalador-{}", std::process::id()))
+}
+
+/// Whether the folder being uninstalled is the registered install, the one the shortcuts and the
+/// entry in "Installed apps" belong to. Uninstalling a portable copy leaves them alone; without
+/// any registration there is nothing else to protect.
+fn owns_registration(registered: Option<&Path>, target_dir: &Path) -> bool {
+    registered.map_or(true, |dir| same_file_path(dir, target_dir))
+}
+
+/// Runs `create` only when `db` does not exist yet, and says whether it ran.
+fn create_if_missing(db: &Path, create: impl FnOnce()) -> bool {
+    if db.exists() {
+        return false;
+    }
+    create();
+    true
+}
+
+/// Creates the Library database on a new profile only. Over an existing one (a manual update over
+/// 1.3.0), the app's first start opens it, takes the one backup from before the update and
+/// migrates it, as after an automatic update.
+pub fn create_library_on_new_profile() {
+    create_if_missing(&app_config_dir().join("boladao.db"), || {
+        let _ = LibraryStore::open_default();
+    });
+}
+
+/// Deletes the data folders "Also delete settings" covers. WebView2 lets go of its files a moment
+/// after the app's processes close, so each folder gets a few tries.
+fn remove_data_dirs(dirs: &[PathBuf]) {
+    for dir in dirs {
+        for _ in 0..6 {
+            if fs::remove_dir_all(dir).is_ok() || !dir.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    }
+}
+
+/// Command that deletes, once this process has exited, its temporary copy (when there is one) and
+/// its WebView2 folder, both locked while it runs. The line goes to `cmd` as written: the quotes
+/// around the paths must reach it unescaped.
+fn cleanup_command(
+    exe: Option<&Path>,
+    webview_dir: &Path,
+    wait_seconds: u32,
+) -> std::process::Command {
+    let mut line = String::new();
+    if wait_seconds > 0 {
+        line.push_str(&format!("ping 127.0.0.1 -n {} > nul & ", wait_seconds + 1));
+    }
+    if let Some(exe) = exe {
+        line.push_str(&format!("del /f /q \"{}\" & ", exe.display()));
+    }
+    line.push_str(&format!("rmdir /s /q \"{}\"", webview_dir.display()));
+    let mut command = std::process::Command::new("cmd.exe");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let my_pid = std::process::id();
-        for img in ["Boladão.exe", "boladao.exe", "Boladao.exe"] {
-            let _ = std::process::Command::new("taskkill.exe")
-                .args(["/F", "/FI", &format!("PID ne {my_pid}"), "/IM", img])
-                .creation_flags(CREATE_NO_WINDOW_FLAG)
-                .status();
-        }
+        command
+            .arg("/C")
+            .raw_arg(&line)
+            .creation_flags(CREATE_NO_WINDOW_FLAG);
     }
+    command
 }
 
 pub fn get_installer_defaults_info() -> InstallerDefaults {
@@ -258,7 +475,11 @@ pub async fn run_install_pipeline(
     emit_progress(
         &app,
         0.06,
-        &tr!("Preparando diretório de instalação...", "Preparing the install folder...", "Preparando la carpeta de instalación..."),
+        &tr!(
+            "Preparando a pasta de instalação…",
+            "Preparing the install folder…",
+            "Preparando la carpeta de instalación…"
+        ),
         false,
         None,
         None,
@@ -266,13 +487,21 @@ pub async fn run_install_pipeline(
 
     let install_dir_clone = install_dir.clone();
     let target_exe = tokio::task::spawn_blocking(move || -> Result<PathBuf, String> {
-        fs::create_dir_all(&install_dir_clone)
-            .map_err(|e| {
-                let dir = install_dir_clone.display();
-                tr!("Não foi possível criar {dir}: {e}", "Couldn't create {dir}: {e}", "No se pudo crear {dir}: {e}")
-            })?;
-        let cur_exe =
-            env::current_exe().map_err(|e| tr!("Erro localizando instalador: {e}", "Error locating the installer: {e}", "Error al localizar el instalador: {e}"))?;
+        fs::create_dir_all(&install_dir_clone).map_err(|e| {
+            let dir = install_dir_clone.display();
+            tr!(
+                "Não foi possível criar {dir}: {e}",
+                "Couldn't create {dir}: {e}",
+                "No se pudo crear {dir}: {e}"
+            )
+        })?;
+        let cur_exe = env::current_exe().map_err(|e| {
+            tr!(
+                "Erro ao localizar o instalador: {e}",
+                "Error locating the installer: {e}",
+                "Error al localizar el instalador: {e}"
+            )
+        })?;
         let dst_exe = install_dir_clone.join("Boladão.exe");
         // Clean legacy lowercase binary if upgrading from older NSIS install
         let legacy_lower = install_dir_clone.join("boladao.exe");
@@ -280,6 +509,8 @@ pub async fn run_install_pipeline(
             // Note: Windows NTFS is case-insensitive, so rename/replace handles casing cleanly
             let _ = fs::remove_file(&legacy_lower);
         }
+        // Upgrading over an open Boladão: close the one running from this folder, and only it.
+        close_instances_running(&dst_exe);
         copy_clean_executable(&cur_exe, &dst_exe)?;
         Ok(dst_exe)
     })
@@ -290,9 +521,9 @@ pub async fn run_install_pipeline(
         &app,
         0.28,
         &tr!(
-            "Criando pastas Músicas\\Boladão, Vídeos\\Boladão e banco local...",
-            "Creating Music\\Boladão, Videos\\Boladão and the local database...",
-            "Creando las carpetas Música\\Boladão, Videos\\Boladão y la base local..."
+            "Criando as pastas Músicas\\Boladão e Vídeos\\Boladão e o banco local…",
+            "Creating Music\\Boladão, Videos\\Boladão and the local database…",
+            "Creando las carpetas Música\\Boladão, Videos\\Boladão y la base local…"
         ),
         false,
         None,
@@ -303,7 +534,7 @@ pub async fn run_install_pipeline(
         let cfg = load_or_init_settings();
         let _ = fs::create_dir_all(&cfg.music_root);
         let _ = fs::create_dir_all(&cfg.video_root);
-        let _ = LibraryStore::open_default();
+        create_library_on_new_profile();
         cfg.ytdlp_channel
     })
     .await
@@ -312,7 +543,11 @@ pub async fn run_install_pipeline(
     emit_progress(
         &app,
         0.46,
-        &tr!("Extraindo motores embutidos (yt-dlp, Deno, FFmpeg 9.0.2)...", "Extracting built-in engines (yt-dlp, Deno, FFmpeg 9.0.2)...", "Extrayendo los motores incluidos (yt-dlp, Deno, FFmpeg 9.0.2)..."),
+        &tr!(
+            "Extraindo motores embutidos (yt-dlp, Deno, FFmpeg 9.0.2)…",
+            "Extracting built-in engines (yt-dlp, Deno, FFmpeg 9.0.2)…",
+            "Extrayendo los motores incluidos (yt-dlp, Deno, FFmpeg 9.0.2)…"
+        ),
         false,
         None,
         None,
@@ -324,7 +559,11 @@ pub async fn run_install_pipeline(
     emit_progress(
         &app,
         0.86,
-        &tr!("Criando atalhos e registrando nos Aplicativos do Windows...", "Creating shortcuts and registering in Windows Apps...", "Creando accesos directos y registrando en las Aplicaciones de Windows..."),
+        &tr!(
+            "Criando atalhos e registrando nos Aplicativos do Windows…",
+            "Creating shortcuts and registering in Windows Apps…",
+            "Creando accesos directos y registrando en las Aplicaciones de Windows…"
+        ),
         false,
         None,
         None,
@@ -352,7 +591,11 @@ pub async fn run_install_pipeline(
     emit_progress(
         &app,
         1.0,
-        &tr!("Instalação concluída! Tudo pronto para usar.", "Installation complete! Everything is ready.", "¡Instalación completada! Todo listo para usar."),
+        &tr!(
+            "Instalação concluída. Tudo pronto para usar.",
+            "Installation complete. Everything is ready.",
+            "Instalación completada. Todo listo para usar."
+        ),
         true,
         Some(target_exe.clone()),
         None,
@@ -366,34 +609,36 @@ pub async fn run_uninstall_pipeline(
     remove_user_data: bool,
 ) -> Result<(), String> {
     tokio::task::spawn_blocking(move || -> Result<(), String> {
-        close_other_boladao_instances();
-        std::thread::sleep(std::time::Duration::from_millis(300));
-
-        // 1. Remove installed binaries and old NSIS uninstaller if any
-        for fname in ["Boladão.exe", "boladao.exe", "uninstall.exe"] {
-            let p = target_dir.join(fname);
-            if p.is_file() {
-                let _ = fs::remove_file(&p);
-            }
+        // Before the folder goes away: a portable copy must not take the shortcuts and the
+        // registry entry of the real install with it.
+        let registered = owns_registration(read_registered_install_dir().as_deref(), &target_dir);
+        for exe in ["Boladão.exe", "boladao.exe"] {
+            close_instances_running(&target_dir.join(exe));
         }
-        let _ = fs::remove_dir(&target_dir);
+
+        // 1. Installed binaries, update leftovers and the old NSIS uninstaller, if any
+        remove_installed_files(&target_dir);
 
         // 2. Remove shortcuts
-        let _ = fs::remove_file(desktop_dir().join(format!("{APP_NAME}.lnk")));
-        let _ = fs::remove_file(start_menu_programs_dir().join(format!("{APP_NAME}.lnk")));
+        if registered {
+            let _ = fs::remove_file(desktop_dir().join(format!("{APP_NAME}.lnk")));
+            let _ = fs::remove_file(start_menu_programs_dir().join(format!("{APP_NAME}.lnk")));
+        }
 
-        // 3. Remove extracted ~360 MB internal binaries & caches (always preserving Músicas/Vídeos!)
+        // 3. Engines, caches and a downloaded update (always preserving Músicas/Vídeos!)
         let local = app_local_dir();
-        let _ = fs::remove_dir_all(local.join("bin"));
-        let _ = fs::remove_dir_all(local.join("cache"));
+        remove_engines_and_caches(&local);
 
         if remove_user_data {
-            let _ = fs::remove_dir_all(app_config_dir());
-            let _ = fs::remove_dir_all(local);
+            let mut dirs = vec![app_config_dir(), local];
+            dirs.extend(webview_profile_dir());
+            remove_data_dirs(&dirs);
         }
 
         // 4. Remove Windows Uninstall registry entry
-        unregister_windows_uninstaller();
+        if registered {
+            unregister_windows_uninstaller();
+        }
 
         Ok(())
     })
@@ -403,41 +648,40 @@ pub async fn run_uninstall_pipeline(
 
 pub fn launch_installed_app_and_close(app: &AppHandle, installed_exe: &Path) -> Result<(), String> {
     if !installed_exe.is_file() {
-        return Err(tr!("Executável instalado não encontrado.", "Installed executable not found.", "No se encontró el ejecutable instalado."));
+        return Err(tr!(
+            "Executável instalado não encontrado.",
+            "Installed executable not found.",
+            "No se encontró el ejecutable instalado."
+        ));
     }
-    let parent = installed_exe
-        .parent()
-        .unwrap_or_else(|| Path::new("."));
+    let parent = installed_exe.parent().unwrap_or_else(|| Path::new("."));
     std::process::Command::new(installed_exe)
         .current_dir(parent)
         .spawn()
-        .map_err(|e| tr!("Falha ao iniciar Boladão: {e}", "Couldn't start Boladão: {e}", "No se pudo iniciar Boladão: {e}"))?;
+        .map_err(|e| {
+            tr!(
+                "Falha ao iniciar Boladão: {e}",
+                "Couldn't start Boladão: {e}",
+                "No se pudo iniciar Boladão: {e}"
+            )
+        })?;
     app.exit(0);
     Ok(())
 }
 
 pub fn close_and_cleanup_temp_uninstaller(app: &AppHandle) {
-    #[cfg(windows)]
-    {
-        if let Ok(cur_exe) = env::current_exe() {
-            let temp_root = env::temp_dir();
-            if cur_exe.starts_with(&temp_root) {
-                use std::os::windows::process::CommandExt;
-                let cmd_line = format!(
-                    "ping 127.0.0.1 -n 2 > nul & del /f /q \"{}\"",
-                    cur_exe.display()
-                );
-                let _ = std::process::Command::new("cmd.exe")
-                    .args(["/C", &cmd_line])
-                    .creation_flags(CREATE_NO_WINDOW_FLAG)
-                    .spawn();
-            }
-        }
-    }
+    let temp_copy = env::current_exe()
+        .ok()
+        .filter(|exe| exe.starts_with(env::temp_dir()));
+    let _ = cleanup_command(temp_copy.as_deref(), &uninstaller_webview_dir(), 3).spawn();
     app.exit(0);
 }
 
-fn create_windows_shortcut(lnk_path: &Path, target_exe: &Path, work_dir: &Path) -> Result<(), String> {
+fn create_windows_shortcut(
+    lnk_path: &Path,
+    target_exe: &Path,
+    work_dir: &Path,
+) -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -465,9 +709,19 @@ $s.Save()
             )
             .creation_flags(CREATE_NO_WINDOW_FLAG)
             .status()
-            .map_err(|e| tr!("Erro criando atalho: {e}", "Error creating the shortcut: {e}", "Error al crear el acceso directo: {e}"))?;
+            .map_err(|e| {
+                tr!(
+                    "Erro ao criar o atalho: {e}",
+                    "Error creating the shortcut: {e}",
+                    "Error al crear el acceso directo: {e}"
+                )
+            })?;
         if !status.success() {
-            return Err(tr!("Falha ao gravar atalho .lnk do Windows.", "Couldn't write the Windows .lnk shortcut.", "No se pudo guardar el acceso directo .lnk de Windows."));
+            return Err(tr!(
+                "Falha ao gravar atalho .lnk do Windows.",
+                "Couldn't write the Windows .lnk shortcut.",
+                "No se pudo guardar el acceso directo .lnk de Windows."
+            ));
         }
         Ok(())
     }
@@ -519,7 +773,8 @@ fn register_windows_uninstaller(install_dir: &Path, target_exe: &Path) -> Result
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::System::Registry::{
-            RegCloseKey, RegCreateKeyExW, HKEY, HKEY_CURRENT_USER, KEY_WRITE, REG_OPTION_NON_VOLATILE,
+            RegCloseKey, RegCreateKeyExW, HKEY, HKEY_CURRENT_USER, KEY_WRITE,
+            REG_OPTION_NON_VOLATILE,
         };
         let subkey = wide_null("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Boladão");
         let mut hkey: HKEY = std::ptr::null_mut();
@@ -536,7 +791,7 @@ fn register_windows_uninstaller(install_dir: &Path, target_exe: &Path) -> Result
         );
         if status != 0 {
             return Err(tr!(
-                "Erro registrando aplicativo no Windows (código {status}).",
+                "Erro ao registrar o aplicativo no Windows (código {status}).",
                 "Error registering the app in Windows (code {status}).",
                 "Error al registrar la aplicación en Windows (código {status})."
             ));
@@ -585,7 +840,14 @@ pub fn sync_registered_version() {
         }
         let subkey = wide_null("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Boladão");
         let mut hkey: HKEY = std::ptr::null_mut();
-        if RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_SET_VALUE, &mut hkey) == 0 {
+        if RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            0,
+            KEY_SET_VALUE,
+            &mut hkey,
+        ) == 0
+        {
             set_reg_sz(hkey, "DisplayVersion", env!("CARGO_PKG_VERSION"));
             let _ = RegCloseKey(hkey);
         }
@@ -640,5 +902,216 @@ fn unregister_windows_uninstaller() {
         let _ = RegDeleteTreeW(HKEY_CURRENT_USER, subkey.as_ptr());
         let legacy_manu = wide_null("Software\\Boladão");
         let _ = RegDeleteTreeW(HKEY_CURRENT_USER, legacy_manu.as_ptr());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn compares_executable_paths_like_windows_does() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("Boladão.exe");
+        fs::write(&exe, b"x").unwrap();
+        let upper = PathBuf::from(exe.to_string_lossy().to_uppercase());
+        assert!(same_file_path(&exe, &upper));
+        assert!(same_file_path(
+            &exe,
+            &dir.path().join(".").join("Boladão.exe")
+        ));
+        assert!(!same_file_path(
+            &exe,
+            &dir.path().join("outra").join("Boladão.exe")
+        ));
+    }
+
+    /// Stays alive for the process test below when started by it; returns at once otherwise.
+    #[test]
+    #[ignore = "helper process of closes_only_instances_running_from_the_given_path"]
+    fn helper_process_that_waits() {
+        if env::var_os("BOLADAO_INSTALLER_TEST_HELPER").is_some() {
+            std::thread::sleep(Duration::from_secs(60));
+        }
+    }
+
+    #[test]
+    fn closes_only_instances_running_from_the_given_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let installed = dir.path().join("Boladão.exe");
+        let portable_dir = dir.path().join("portatil");
+        fs::create_dir(&portable_dir).unwrap();
+        let portable = portable_dir.join("Boladão.exe");
+        let me = env::current_exe().unwrap();
+        fs::copy(&me, &installed).unwrap();
+        fs::copy(&me, &portable).unwrap();
+        let spawn = |exe: &Path| {
+            Command::new(exe)
+                .args([
+                    "--exact",
+                    "installer::tests::helper_process_that_waits",
+                    "--ignored",
+                ])
+                .env("BOLADAO_INSTALLER_TEST_HELPER", "1")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+        let mut from_install = spawn(&installed);
+        let mut elsewhere = spawn(&portable);
+        std::thread::sleep(Duration::from_millis(400));
+
+        close_instances_running(&installed);
+
+        let started = Instant::now();
+        while from_install.try_wait().unwrap().is_none() {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "the instance in the install folder kept running"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let survived = elsewhere.try_wait().unwrap().is_none();
+        let _ = elsewhere.kill();
+        let _ = elsewhere.wait();
+        assert!(survived, "a copy running from another folder was closed");
+    }
+
+    #[test]
+    fn uninstall_removes_the_leftovers_of_updates() {
+        let dir = tempfile::tempdir().unwrap();
+        let install = dir.path().join("Boladão");
+        fs::create_dir(&install).unwrap();
+        for name in [
+            "Boladão.exe",
+            "Boladão.exe.old",
+            "Boladão.exe.installing",
+            "boladao.exe",
+            "uninstall.exe",
+        ] {
+            fs::write(install.join(name), b"x").unwrap();
+        }
+        remove_installed_files(&install);
+        assert!(!install.exists(), "the install folder stayed");
+
+        let local = dir.path().join("local");
+        for sub in ["bin", "cache", "updates", "queue"] {
+            fs::create_dir_all(local.join(sub)).unwrap();
+        }
+        fs::write(local.join("updates").join("pending.json"), b"{}").unwrap();
+        remove_engines_and_caches(&local);
+        assert!(!local.join("bin").exists());
+        assert!(!local.join("cache").exists());
+        assert!(!local.join("updates").exists());
+        assert!(local.join("queue").exists(), "user data must stay");
+    }
+
+    #[test]
+    fn keeps_user_files_in_the_install_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("Boladão.exe"), b"x").unwrap();
+        fs::write(dir.path().join("notas.txt"), b"meu").unwrap();
+        remove_installed_files(dir.path());
+        assert!(dir.path().join("notas.txt").is_file());
+        assert!(!dir.path().join("Boladão.exe").exists());
+    }
+
+    #[test]
+    fn only_the_registered_install_owns_the_shortcuts_and_the_registry() {
+        let dir = tempfile::tempdir().unwrap();
+        let installed = dir.path().join("Boladão");
+        let portable = dir.path().join("portatil");
+        fs::create_dir(&installed).unwrap();
+        fs::create_dir(&portable).unwrap();
+        // No registration at all: clean up as always.
+        assert!(owns_registration(None, &installed));
+        assert!(owns_registration(Some(&installed), &installed));
+        // The registry may keep another case and a trailing backslash.
+        let registered = PathBuf::from(format!("{}\\", installed.to_string_lossy().to_uppercase()));
+        assert!(owns_registration(Some(&registered), &installed));
+        // A portable copy never touches the shortcuts and the entry of the real install.
+        assert!(!owns_registration(Some(&installed), &portable));
+    }
+
+    #[test]
+    fn the_installer_creates_the_library_only_on_a_new_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("boladao.db");
+        let mut opened = 0;
+        assert!(create_if_missing(&db, || opened += 1));
+        fs::write(&db, b"perfil da 1.3.0").unwrap();
+        // Over an existing profile the app's first start backs it up and migrates it, once.
+        assert!(!create_if_missing(&db, || opened += 1));
+        assert_eq!(opened, 1);
+    }
+
+    #[test]
+    fn the_webview_profile_is_named_after_the_app_identifier() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"], WEBVIEW_PROFILE);
+    }
+
+    #[test]
+    fn the_uninstaller_keeps_its_webview_in_the_temp_folder() {
+        let dir = uninstaller_webview_dir();
+        assert!(dir.starts_with(env::temp_dir()));
+        assert!(dir
+            .to_string_lossy()
+            .ends_with(&std::process::id().to_string()));
+    }
+
+    #[test]
+    fn deleting_the_data_also_deletes_the_webview_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = ["config", "local", WEBVIEW_PROFILE].map(|d| dir.path().join(d));
+        for d in &dirs {
+            fs::create_dir_all(d.join("EBWebView")).unwrap();
+            fs::write(d.join("EBWebView").join("Local State"), b"{}").unwrap();
+        }
+        remove_data_dirs(&dirs);
+        assert!(dirs.iter().all(|d| !d.exists()));
+    }
+
+    #[test]
+    fn the_cleanup_after_exit_removes_the_copy_and_its_webview() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("Boladão desinstalador");
+        fs::create_dir(&base).unwrap();
+        let exe = base.join("Boladao-Uninstall-1.exe");
+        fs::write(&exe, b"x").unwrap();
+        let webview = base.join("Boladao-Desinstalador-1");
+        fs::create_dir_all(webview.join("EBWebView")).unwrap();
+        fs::write(webview.join("EBWebView").join("Local State"), b"{}").unwrap();
+        let status = cleanup_command(Some(&exe), &webview, 0).status().unwrap();
+        assert!(status.success());
+        assert!(!exe.exists(), "the temporary copy stayed");
+        assert!(
+            !webview.exists(),
+            "the uninstaller's WebView2 folder stayed"
+        );
+        assert!(base.exists());
+    }
+
+    #[test]
+    fn recognizes_every_setup_mode_argument() {
+        let args = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(!setup_requested(&args(&["boladao.exe"])));
+        assert!(!setup_requested(&args(&[
+            "boladao.exe",
+            "--wait-for-pid",
+            "12"
+        ])));
+        for flag in [
+            "--installer",
+            "--uninstall",
+            "--uninstall-from-temp",
+            "--setup-init",
+        ] {
+            assert!(setup_requested(&args(&["boladao.exe", flag])), "{flag}");
+        }
     }
 }

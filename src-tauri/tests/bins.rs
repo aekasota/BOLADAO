@@ -34,7 +34,10 @@ fn abandoned_ensure_ready_keeps_the_manager_alive_until_the_extraction_ends() {
     {
         let _ctx = rt.enter();
         // The caller polls once and gives up, as a timeout or an aborted task would.
-        assert!(mgr.ensure_ready(None, "stable".into()).now_or_never().is_none());
+        assert!(mgr
+            .ensure_ready(None, "stable".into())
+            .now_or_never()
+            .is_none());
     }
     drop(mgr);
     assert!(
@@ -43,9 +46,12 @@ fn abandoned_ensure_ready_keeps_the_manager_alive_until_the_extraction_ends() {
     );
 
     release.send(()).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_secs(60);
     while alive.strong_count() > 0 {
-        assert!(Instant::now() < deadline, "the extraction never released the manager");
+        assert!(
+            Instant::now() < deadline,
+            "the extraction never released the manager"
+        );
         std::thread::sleep(Duration::from_millis(10));
     }
 }

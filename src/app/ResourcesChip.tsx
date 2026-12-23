@@ -11,7 +11,7 @@ import {
 import { useT } from "../i18n";
 import { useLimiterStore } from "../stores/limiterStore";
 import { useSettingsStore } from "../stores/settingsStore";
-import { Chip, Popover, Slider } from "../ui/Primitives";
+import { Chip, Popover, Slider, Tooltip } from "../ui/Primitives";
 
 const PROFILES: BandwidthProfile[] = ["unlimited", "balanced", "light", "custom"];
 
@@ -43,21 +43,23 @@ export const ResourcesChip: React.FC = () => {
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          className="status-chip status-chip-icon"
-          data-accent={gameMode.active}
-          aria-label={t.app.resourcesAria}
-        >
-          {gameMode.active ? (
-            <Gamepad2 size={13} aria-hidden="true" />
-          ) : (
-            <Gauge size={13} aria-hidden="true" />
-          )}
-          {limited && <span className="status-chip-mark" aria-hidden="true" />}
-        </button>
-      </Popover.Trigger>
+      <Tooltip content={t.app.resourcesAria}>
+        <Popover.Trigger asChild>
+          <button
+            type="button"
+            className="status-chip status-chip-icon"
+            data-accent={gameMode.active}
+            aria-label={t.app.resourcesAria}
+          >
+            {gameMode.active ? (
+              <Gamepad2 size={13} aria-hidden="true" />
+            ) : (
+              <Gauge size={13} aria-hidden="true" />
+            )}
+            {limited && <span className="status-chip-mark" aria-hidden="true" />}
+          </button>
+        </Popover.Trigger>
+      </Tooltip>
       <Popover.Portal>
         <Popover.Content side="top" align="end" sideOffset={8} className="op-panel res-pop">
           {gameMode.active && (
@@ -67,11 +69,14 @@ export const ResourcesChip: React.FC = () => {
             </div>
           )}
           <div className="res-pop-title">{t.app.limiter.popoverTitle}</div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {/* Four profiles in an even 2 × 2 grid: no orphan on a second line. */}
+          <div className="res-pop-profiles">
             {PROFILES.map((prof) => (
               <Chip
                 key={prof}
                 active={settings.bandwidth_profile === prof}
+                aria-pressed={settings.bandwidth_profile === prof}
+                style={{ justifyContent: "center" }}
                 onClick={async () => {
                   await api.setLimit(prof, settings.custom_limit_bps);
                   await updateSettings({ bandwidth_profile: prof });
@@ -81,20 +86,24 @@ export const ResourcesChip: React.FC = () => {
               </Chip>
             ))}
           </div>
-          <div className="font-mono-num" style={{ fontSize: 11.5, color: "var(--text-2)" }}>
-            {formatDualBandwidth(settings.custom_limit_bps, settings.speed_unit)}
+          {/* The custom limit reads as inactive until the profile is "custom". */}
+          <div className="res-pop-limit" data-inactive={settings.bandwidth_profile === "custom" ? undefined : ""}>
+            <span className="font-mono-num">
+              {formatDualBandwidth(settings.custom_limit_bps, settings.speed_unit)}
+            </span>
+            <Slider
+              ariaLabel={t.settings.network.customLimit}
+              min={0}
+              max={100}
+              step={0.5}
+              value={[bpsToLogSlider(settings.custom_limit_bps)]}
+              onValueChange={async ([v]) => {
+                const bps = logSliderToBps(v);
+                await api.setLimit("custom", bps);
+                await updateSettings({ bandwidth_profile: "custom", custom_limit_bps: bps });
+              }}
+            />
           </div>
-          <Slider
-            min={0}
-            max={100}
-            step={0.5}
-            value={[bpsToLogSlider(settings.custom_limit_bps)]}
-            onValueChange={async ([v]) => {
-              const bps = logSliderToBps(v);
-              await api.setLimit("custom", bps);
-              await updateSettings({ bandwidth_profile: "custom", custom_limit_bps: bps });
-            }}
-          />
           {freeDisk !== null && (
             <div className="res-pop-disk">
               <HardDrive size={13} aria-hidden="true" />

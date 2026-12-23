@@ -1,0 +1,204 @@
+/* Christmas theme. App sets [data-natal="on"] on its root while the theme is on
+   and available; the phone page never sets it. Everything here exists only until 3/1/2027. */
+
+/* Colors per theme. They live here, not in tokens.css, because they leave with the theme.
+   :root keeps them on the document only (theme preview cards never get them). */
+:root[data-theme="sangue"] {
+  --snow-shade: #cfcac2;
+  --snow-flake: var(--snow);
+  --natal-wire: #6e6966;
+  --natal-bulb: #f4d4a4;
+  --natal-bulb-edge: rgba(14, 14, 16, 0.55);
+  --natal-glow: rgba(255, 190, 110, 0.42);
+  --natal-ink: #f4d4a4;
+  --natal-hat: #c0303f;
+  --natal-fur: #f2eee6;
+  --natal-fur-edge: transparent;
+}
+:root[data-theme="papel"] {
+  --snow-shade: #e2e6eb;
+  --snow-edge: rgba(22, 22, 22, 0.3);
+  --snow-flake: #a9b4c1;
+  --natal-wire: #8c867c;
+  --natal-bulb: #e8a63e;
+  --natal-bulb-edge: rgba(22, 22, 22, 0.62);
+  --natal-glow: transparent;
+  --natal-ink: #7f5212;
+  --natal-hat: #b02a37;
+  --natal-fur: #ffffff;
+  --natal-fur-edge: rgba(22, 22, 22, 0.4);
+}
+:root[data-theme="acido"] {
+  --snow-shade: #c2c6b8;
+  --snow-edge: rgba(13, 14, 11, 0.42);
+  --snow-flake: var(--snow);
+  --natal-wire: #6c7262;
+  --natal-bulb: #f4d4a4;
+  --natal-bulb-edge: rgba(13, 14, 11, 0.6);
+  --natal-glow: rgba(255, 196, 120, 0.4);
+  --natal-ink: #f4d4a4;
+  --natal-hat: #c4343f;
+  --natal-fur: #f2f4ea;
+  --natal-fur-edge: transparent;
+}
+:root[data-theme="cobalto"] {
+  --snow-shade: #c4cadc;
+  --snow-flake: var(--snow);
+  --natal-wire: #606c90;
+  --natal-bulb: #f4d4a4;
+  --natal-bulb-edge: rgba(11, 13, 22, 0.55);
+  --natal-glow: rgba(255, 196, 120, 0.42);
+  --natal-ink: #f4d4a4;
+  --natal-hat: #c8384a;
+  --natal-fur: #edf0fa;
+  --natal-fur-edge: transparent;
+}
+:root[data-theme="breu"] {
+  --snow-shade: #b8b4ac;
+  --snow-flake: var(--snow);
+  --natal-wire: #5c5954;
+  --natal-bulb: #f4d4a4;
+  --natal-bulb-edge: rgba(0, 0, 0, 0.6);
+  --natal-glow: rgba(255, 190, 110, 0.36);
+  --natal-ink: #f4d4a4;
+  --natal-hat: #bf2f3e;
+  --natal-fur: #f2eee6;
+  --natal-fur-edge: transparent;
+}
+
+/* The world: one canvas right after the shader, behind the whole interface ---------------- */
+.natal-world {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  display: block;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity var(--dur-med) var(--ease-out);
+}
+.natal-world[data-leaving] {
+  opacity: 0;
+}
+
+/* The greeting in the status bar ------------------------------------------------------------ */
+.natal-greeting {
+  /* Out of the flow: the status bar keeps every chip where it is with the theme on. Its
+     left edge is set from the free gap; the bar (position: relative) holds it. */
+  position: absolute;
+  /* Baseline (y = 15 of 21) on the signature's baseline: 20 px down the 32 px bar. */
+  top: 5px;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity var(--dur-med) var(--ease-out);
+}
+.natal-greeting[data-leaving] {
+  opacity: 0;
+}
+.natal-greeting path {
+  fill: none;
+  stroke: var(--natal-ink);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+
+/* A Santa hat on the B of the brand, tip and pompom to the left (the owner's request) ---------- */
+:where([data-natal="on"]) .brand-word {
+  position: relative;
+}
+[data-natal="on"] .brand-word::before,
+[data-natal="on"] .brand-word::after {
+  content: "";
+  position: absolute;
+  left: var(--natal-hat-x, -6.5px);
+  top: var(--natal-hat-y, -7.5px);
+  width: 18px;
+  height: 14px;
+  pointer-events: none;
+  transform-origin: 70% 85%;
+  transform: rotate(-8deg);
+  -webkit-mask-size: 18px 14px;
+  mask-size: 18px 14px;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* The red cap with its tip drooping to the left. */
+[data-natal="on"] .brand-word::before {
+  background: linear-gradient(var(--natal-hat), var(--natal-hat)) 0 0 / 100% 100% no-repeat;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14'%3E%3Cpath d='M5.6 11.1C6.1 8.7 7.3 6.9 8.9 5.9C7.5 5.7 5.7 6 4.3 6.8C5.6 4.3 8.4 2.2 11.5 2.1C14.5 2 15.8 5.3 15.5 10.5Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14'%3E%3Cpath d='M5.6 11.1C6.1 8.7 7.3 6.9 8.9 5.9C7.5 5.7 5.7 6 4.3 6.8C5.6 4.3 8.4 2.2 11.5 2.1C14.5 2 15.8 5.3 15.5 10.5Z'/%3E%3C/svg%3E");
+}
+/* The white fur band and the pompom at the tip. */
+[data-natal="on"] .brand-word::after {
+  background: var(--natal-fur);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14'%3E%3Cpath d='M4.6 11.7C4.5 10.7 5.3 10.1 6.3 10L14.9 9.5C15.9 9.4 16.7 10.1 16.7 11C16.7 11.9 16 12.6 15 12.7L6.4 13.2C5.4 13.3 4.6 12.7 4.6 11.7Z'/%3E%3Ccircle cx='3.4' cy='7.1' r='2'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14'%3E%3Cpath d='M4.6 11.7C4.5 10.7 5.3 10.1 6.3 10L14.9 9.5C15.9 9.4 16.7 10.1 16.7 11C16.7 11.9 16 12.6 15 12.7L6.4 13.2C5.4 13.3 4.6 12.7 4.6 11.7Z'/%3E%3Ccircle cx='3.4' cy='7.1' r='2'/%3E%3C/svg%3E");
+}
+/* The hat appears with the hole's bulb, 0.35 s into the opening, and swings once while the
+   lights come on (the swing runs only during the opening, which never runs with reduced motion). */
+[data-natal="on"] .brand-word::before,
+[data-natal="on"] .brand-word::after {
+  animation: natal-hat-in 240ms var(--ease-out) 0.35s both;
+}
+:root[data-natal-opening] [data-natal="on"] .brand-word::before,
+:root[data-natal-opening] [data-natal="on"] .brand-word::after {
+  animation:
+    natal-hat-in 240ms var(--ease-out) 0.35s both,
+    natal-hat-swing 1.4s var(--ease-out) 0.35s both;
+}
+:root[data-natal-still] [data-natal="on"] .brand-word::before,
+:root[data-natal-still] [data-natal="on"] .brand-word::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-natal="on"] .brand-word::before,
+  [data-natal="on"] .brand-word::after {
+    animation: none;
+  }
+}
+@keyframes natal-hat-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* On Papel the white fur needs a hairline to read against the cream pill: drawn on the shape
+   itself (stroke under the fill, so only its outer 0.4 px shows), no shadow. Colors are
+   --natal-fur (#FFFFFF) and --natal-fur-edge (rgba(22, 22, 22, 0.4)) of Papel, written out
+   because an SVG image cannot read CSS variables. */
+:root[data-theme="papel"] [data-natal="on"] .brand-word::after {
+  -webkit-mask-image: none;
+  mask-image: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14'%3E%3Cg fill='%23fff' stroke='rgba(22,22,22,0.4)' stroke-width='0.8' paint-order='stroke' stroke-linejoin='round'%3E%3Cpath d='M4.6 11.7C4.5 10.7 5.3 10.1 6.3 10L14.9 9.5C15.9 9.4 16.7 10.1 16.7 11C16.7 11.9 16 12.6 15 12.7L6.4 13.2C5.4 13.3 4.6 12.7 4.6 11.7Z'/%3E%3Ccircle cx='3.4' cy='7.1' r='2'/%3E%3C/g%3E%3C/svg%3E")
+    0 0 / 18px 14px no-repeat;
+}
+@keyframes natal-hat-swing {
+  0% {
+    transform: rotate(-8deg);
+  }
+  30% {
+    transform: rotate(-11deg);
+  }
+  60% {
+    transform: rotate(-6.5deg);
+  }
+  100% {
+    transform: rotate(-8deg);
+  }
+}
+
+@media (forced-colors: active) {
+  .natal-world,
+  .natal-greeting,
+  [data-natal="on"] .brand-word::before,
+  [data-natal="on"] .brand-word::after {
+    display: none;
+  }
+}

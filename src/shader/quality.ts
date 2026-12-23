@@ -1,6 +1,7 @@
 const SCALE_STEPS = [1.0, 0.85, 0.7] as const;
 
 export class AdaptiveQualityController {
+  private healthyWindows = 0;
   private stepIndex = 0;
   private samples: number[] = [];
   private unfocusedSince: number | null = null;
@@ -19,7 +20,13 @@ export class AdaptiveQualityController {
     const avg = this.samples.reduce((a, b) => a + b, 0) / this.samples.length;
     this.samples.length = 0;
 
-    // Step down if rolling 60-frame mean exceeds ~12 ms (Section 13.7)
+    this.healthyWindows = avg<7 && this.stepIndex>0 && this.unfocusedSince===null ? this.healthyWindows+1:0;
+    if(this.healthyWindows>=5){
+      this.healthyWindows=0;
+      this.stepIndex--;
+      return true;
+    }
+    // Step down if rolling 60-frame mean exceeds ~12 ms
     if (avg > 12.0 && this.stepIndex < SCALE_STEPS.length - 1) {
       this.stepIndex += 1;
       return true;
@@ -37,7 +44,7 @@ export class AdaptiveQualityController {
     this.unfocusedSince = null;
   }
 
-  /** Returns target frame interval (0 = full 60fps rAF, 66.6ms = 15fps after 30s unfocused). */
+  /** Minimum time between frames: 0 (no limit, the display's rate) or 66.7 ms (15 fps) after 30 s out of focus. */
   targetFrameIntervalMs(): number {
     if (this.unfocusedSince !== null && performance.now() - this.unfocusedSince > 30_000) {
       return 1000 / 15;

@@ -98,15 +98,19 @@ pub fn normalize_url_for_dedup(raw: &str) -> Option<String> {
         "igsh",
         "fbclid",
         "gclid",
-        "s",
         "ref_src",
         "ref_url",
         "spm_id_from",
     ];
 
+    // `s` is a share counter on X/Twitter; elsewhere it can be the content itself.
+    let shared = matches!(clean_host, "x.com" | "twitter.com" | "mobile.twitter.com");
     let kept_pairs: Vec<(String, String)> = parsed
         .query_pairs()
-        .filter(|(k, _)| !tracking_keys.contains(&k.to_ascii_lowercase().as_str()))
+        .filter(|(k, _)| {
+            let key = k.to_ascii_lowercase();
+            !tracking_keys.contains(&key.as_str()) && !(shared && key == "s")
+        })
         .map(|(k, v)| (k.into_owned(), v.into_owned()))
         .collect();
 
@@ -148,7 +152,13 @@ pub fn classify_url(raw: &str) -> Result<Classification, String> {
     }
     let host = parsed
         .host_str()
-        .ok_or_else(|| tr!("Link sem domínio válido.", "The link has no valid domain.", "El enlace no tiene un dominio válido."))?
+        .ok_or_else(|| {
+            tr!(
+                "Link sem domínio válido.",
+                "The link has no valid domain.",
+                "El enlace no tiene un dominio válido."
+            )
+        })?
         .to_ascii_lowercase();
     let domain = host
         .strip_prefix("www.")
@@ -159,7 +169,7 @@ pub fn classify_url(raw: &str) -> Result<Classification, String> {
     let path_lower = path.to_ascii_lowercase();
     let dedup_key = normalize_url_for_dedup(trimmed).unwrap_or_else(|| parsed.to_string());
 
-    // 1. DRM check before anything else (Section 6)
+    // 1. DRM check before anything else
     let is_drm_host = domain == "open.spotify.com"
         || domain == "spotify.com"
         || domain == "spotify.link"
@@ -186,6 +196,8 @@ pub fn classify_url(raw: &str) -> Result<Classification, String> {
             ("disneyplus", "Disney+", "#0063E5", "disney")
         } else if domain.contains("primevideo") {
             ("primevideo", "Prime Video", "#00A8E1", "primevideo")
+        } else if domain == "tv.apple.com" {
+            ("appletv", "Apple TV", "#F2EEE6", "globe")
         } else if domain.contains("apple") {
             ("applemusic", "Apple Music", "#FA243C", "applemusic")
         } else {
@@ -216,7 +228,10 @@ pub fn classify_url(raw: &str) -> Result<Classification, String> {
     if host == "music.youtube.com" {
         let has_v = parsed.query_pairs().any(|(k, _)| k == "v");
         let has_list = parsed.query_pairs().any(|(k, _)| k == "list");
-        let kind = if path_lower.starts_with("/playlist") || (has_list && !has_v) || path_lower.starts_with("/browse") {
+        let kind = if path_lower.starts_with("/playlist")
+            || (has_list && !has_v)
+            || path_lower.starts_with("/browse")
+        {
             SourceKind::Playlist
         } else {
             SourceKind::Track
@@ -239,8 +254,8 @@ pub fn classify_url(raw: &str) -> Result<Classification, String> {
 
     // 3. YouTube
     if domain == "youtube.com" || domain == "youtu.be" || domain == "youtube-nocookie.com" {
-        let has_v = domain == "youtu.be" && path.len() > 1
-            || parsed.query_pairs().any(|(k, _)| k == "v");
+        let has_v =
+            domain == "youtu.be" && path.len() > 1 || parsed.query_pairs().any(|(k, _)| k == "v");
         let has_list = parsed.query_pairs().any(|(k, _)| k == "list");
 
         let kind = if path_lower.starts_with("/shorts/") {
@@ -304,7 +319,11 @@ pub fn classify_url(raw: &str) -> Result<Classification, String> {
 
     // 5. TikTok
     if domain == "tiktok.com" || domain.ends_with(".tiktok.com") {
-        let kind = if path_lower.contains("/video/") || path_lower.contains("/photo/") || host.starts_with("vm.") || host.starts_with("vt.") {
+        let kind = if path_lower.contains("/video/")
+            || path_lower.contains("/photo/")
+            || host.starts_with("vm.")
+            || host.starts_with("vt.")
+        {
             SourceKind::Video
         } else if path_lower.starts_with("/@") {
             SourceKind::Channel
@@ -327,8 +346,14 @@ pub fn classify_url(raw: &str) -> Result<Classification, String> {
         });
     }
 
-    // 6. X / Twitter
-    if domain == "x.com" || domain == "twitter.com" || domain == "vxtwitter.com" || domain == "fxtwitter.com" {
+    // 6. X / Twitter (with their own subdomains, such as mobile.twitter.com)
+    if domain == "x.com"
+        || domain.ends_with(".x.com")
+        || domain == "twitter.com"
+        || domain.ends_with(".twitter.com")
+        || domain == "vxtwitter.com"
+        || domain == "fxtwitter.com"
+    {
         return Ok(Classification {
             normalized_url: parsed.to_string(),
             dedup_key,
@@ -346,7 +371,11 @@ pub fn classify_url(raw: &str) -> Result<Classification, String> {
     }
 
     // 7. Reddit
-    if domain == "reddit.com" || domain.ends_with(".reddit.com") || domain == "redd.it" || domain == "v.redd.it" {
+    if domain == "reddit.com"
+        || domain.ends_with(".reddit.com")
+        || domain == "redd.it"
+        || domain == "v.redd.it"
+    {
         return Ok(Classification {
             normalized_url: parsed.to_string(),
             dedup_key,
@@ -407,7 +436,10 @@ pub fn classify_url(raw: &str) -> Result<Classification, String> {
     }
 
     // 10. SoundCloud
-    if domain == "soundcloud.com" || domain.ends_with(".soundcloud.com") || domain == "on.soundcloud.com" {
+    if domain == "soundcloud.com"
+        || domain.ends_with(".soundcloud.com")
+        || domain == "on.soundcloud.com"
+    {
         let kind = if path_lower.contains("/sets/") {
             SourceKind::Playlist
         } else {
@@ -543,7 +575,11 @@ pub fn classify_url(raw: &str) -> Result<Classification, String> {
 }
 
 /// Refines a local `Classification` using the real `extractor_key` returned by `yt-dlp -J`.
-pub fn refine_with_extractor_key(mut cls: Classification, extractor_key: &str, entry_count: Option<usize>) -> Classification {
+pub fn refine_with_extractor_key(
+    mut cls: Classification,
+    extractor_key: &str,
+    entry_count: Option<usize>,
+) -> Classification {
     let ek = extractor_key.trim();
     if ek.is_empty() {
         return cls;
@@ -570,7 +606,12 @@ pub fn refine_with_extractor_key(mut cls: Classification, extractor_key: &str, e
             cls.platform_name = ek.to_string();
         }
     }
-    if entry_count.unwrap_or(0) > 1 && !matches!(cls.kind, SourceKind::Playlist | SourceKind::Album | SourceKind::Channel) {
+    if entry_count.unwrap_or(0) > 1
+        && !matches!(
+            cls.kind,
+            SourceKind::Playlist | SourceKind::Album | SourceKind::Channel
+        )
+    {
         cls.kind = SourceKind::Playlist;
     }
     cls
@@ -590,7 +631,10 @@ mod tests {
         let youtu_be = classify_url("https://youtu.be/dQw4w9WgXcQ?si=tracking123").unwrap();
         assert_eq!(youtu_be.platform_id, "youtube");
         assert_eq!(youtu_be.kind, SourceKind::Video);
-        assert_eq!(youtu_be.dedup_key, "https://youtube.com/watch?v=dQw4w9WgXcQ");
+        assert_eq!(
+            youtu_be.dedup_key,
+            "https://youtube.com/watch?v=dQw4w9WgXcQ"
+        );
 
         let watch_list =
             classify_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123456").unwrap();
@@ -633,6 +677,23 @@ mod tests {
     }
 
     #[test]
+    fn the_s_parameter_is_dropped_only_where_it_tracks() {
+        assert_eq!(
+            normalize_url_for_dedup("https://x.com/user/status/123?s=20").as_deref(),
+            Some("https://x.com/user/status/123")
+        );
+        assert_eq!(
+            normalize_url_for_dedup("https://twitter.com/user/status/123?s=46&t=abc").as_deref(),
+            Some("https://twitter.com/user/status/123?t=abc")
+        );
+        // Elsewhere `s` can be the content itself.
+        assert_eq!(
+            normalize_url_for_dedup("https://example.org/watch?s=episodio-2").as_deref(),
+            Some("https://example.org/watch?s=episodio-2")
+        );
+    }
+
+    #[test]
     fn blocks_drm_platforms_immediately() {
         for url in [
             "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
@@ -648,6 +709,29 @@ mod tests {
                 Some("Esse serviço usa DRM. O yt-dlp não baixa daqui.")
             );
         }
+    }
+
+    #[test]
+    fn mobile_x_links_and_apple_tv_keep_their_service() {
+        for url in [
+            "https://mobile.twitter.com/user/status/1850000000000",
+            "https://mobile.x.com/user/status/1850000000000",
+        ] {
+            let c = classify_url(url).unwrap();
+            assert_eq!(c.platform_id, "twitter", "{url}");
+            assert_eq!(c.kind, SourceKind::Post, "{url}");
+        }
+        let tv =
+            classify_url("https://tv.apple.com/br/show/ruptura/umc.cmc.1srk2goyh2q2zdxcx605w8vtx")
+                .unwrap();
+        assert!(tv.is_drm);
+        assert_eq!(tv.platform_name, "Apple TV");
+        assert_eq!(
+            classify_url("https://music.apple.com/br/album/12345")
+                .unwrap()
+                .platform_name,
+            "Apple Music"
+        );
     }
 
     #[test]

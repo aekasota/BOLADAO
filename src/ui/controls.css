@@ -1,0 +1,564 @@
+/* Own controls and the Primitives that share their look. Colors only through the
+   tokens of src/theme/tokens.css. No shadows. A selected, hovered or pressed control changes
+   only color, background, opacity or an inner mark: never border width, padding, weight or size. */
+
+/* Tooltip ---------------------------------------------------------------------------------- */
+.ui-tooltip {
+  z-index: 40000;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  font-stretch: var(--stretch-normal);
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
+  user-select: none;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  animation: ui-fade-in var(--dur-micro) var(--ease-out);
+}
+
+.ui-tooltip-key {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  opacity: 0.72;
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Checkbox --------------------------------------------------------------------------------- */
+.ui-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--fs-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-check-box {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--track);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+
+.ui-check-box svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  transition: opacity var(--dur-micro) var(--ease-out);
+}
+
+.ui-check:hover:not(:disabled) .ui-check-box {
+  border-color: var(--text-2);
+}
+
+.ui-check[aria-checked="true"] .ui-check-box,
+.ui-check[aria-checked="mixed"] .ui-check-box {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.ui-check[aria-checked="true"]:hover:not(:disabled) .ui-check-box,
+.ui-check[aria-checked="mixed"]:hover:not(:disabled) .ui-check-box {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.ui-check[aria-checked="true"] .ui-check-tick,
+.ui-check[aria-checked="mixed"] .ui-check-dash {
+  opacity: 1;
+}
+
+.ui-check-box .ui-check-dash {
+  position: absolute;
+}
+
+.ui-check:focus-visible {
+  outline: none;
+}
+
+.ui-check:focus-visible .ui-check-box {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.ui-check-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-check:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* NumberField ------------------------------------------------------------------------------ */
+.ui-number {
+  --ui-field-h: var(--field-h);
+  --ui-field-r: var(--field-r);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: var(--ui-field-h);
+  padding: 0 10px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--ui-field-r);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: text;
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+
+/* Dense rows (Oficina, lists): 32/8 */
+.ui-number[data-size="sm"] {
+  --ui-field-h: var(--field-h-sm);
+  --ui-field-r: var(--field-r-sm);
+}
+
+.ui-number:hover {
+  border-color: var(--text-3);
+}
+
+/* One focus ring: the box keeps its edge, the input inside draws nothing */
+.ui-number:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Empty: the placeholder says what empty means; the unit keeps its place but hides */
+.ui-number[data-empty="true"] .ui-number-unit {
+  visibility: hidden;
+}
+
+.ui-number input::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+
+.ui-number[data-invalid="true"] {
+  border-color: var(--warn);
+}
+
+.ui-number input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The unit follows the value ("1,5 s") where the engine can size a field to its text */
+@supports (field-sizing: content) {
+  .ui-number input {
+    field-sizing: content;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 2ch;
+    max-width: 100%;
+  }
+}
+
+.ui-number-unit {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.ui-number[data-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ui-number[data-disabled="true"] input {
+  cursor: not-allowed;
+}
+
+/* Disclosure ------------------------------------------------------------------------------- */
+.ui-disclosure {
+  min-width: 0;
+}
+
+.ui-disclosure-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: inherit;
+  font-weight: var(--fw-strong);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-disclosure-summary > .ui-disclosure-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-disclosure-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-2);
+  transition:
+    transform var(--dur-small) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+
+.ui-disclosure-summary:hover .ui-disclosure-chevron {
+  color: var(--text);
+}
+
+.ui-disclosure[data-state="open"] > .ui-disclosure-summary .ui-disclosure-chevron {
+  transform: rotate(180deg);
+}
+
+/* Count after a section title ("· 3"): plain weight, accent text */
+.ui-section-count {
+  font-weight: var(--fw-body);
+  color: var(--accent-text);
+}
+
+.ui-disclosure-body[hidden] {
+  display: none !important;
+}
+
+.ui-disclosure-summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Progress (same drawing as StripeProgress) ------------------------------------------------ */
+.ui-progress {
+  --ui-progress-h: 6px;
+  position: relative;
+  width: 100%;
+  height: var(--ui-progress-h);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.ui-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--stripe-fg) 0px,
+    var(--stripe-fg) 9px,
+    var(--stripe-bg) 9px,
+    var(--stripe-bg) 16px
+  );
+  background-size: 22.6px 22.6px;
+}
+
+.ui-progress-rest {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-2);
+  transition: transform 160ms linear;
+}
+
+.ui-progress[data-state="indeterminate"] .ui-progress-fill {
+  animation: ui-stripes 0.9s linear infinite;
+}
+
+/* Waiting (the other side went away): the fill stops in a neutral tone */
+.ui-progress[data-paused="true"] .ui-progress-fill {
+  background: var(--text-3);
+  animation: none;
+}
+
+@keyframes ui-stripes {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 22.6px 0;
+  }
+}
+
+/* StableLabel ------------------------------------------------------------------------------ */
+.ui-stable {
+  display: inline-grid;
+  justify-items: center;
+  align-items: center;
+  max-width: 100%;
+}
+
+.ui-stable > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+
+.ui-stable > span[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+/* SelectableCard --------------------------------------------------------------------------- */
+.ui-card {
+  position: relative;
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface-1);
+  color: var(--text);
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+.ui-card:hover:not(:disabled) {
+  border-color: var(--text-3);
+}
+
+.ui-card[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.ui-card-mark {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-micro) var(--ease-out);
+}
+
+.ui-card-mark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ui-card[aria-pressed="true"] .ui-card-mark {
+  opacity: 1;
+}
+
+/* Primitives: Button, Chip, Segmented, Slider ---------------------------------------------- */
+.ui-btn {
+  --ui-btn-bg: var(--surface-2);
+  --ui-btn-fg: var(--text);
+  --ui-btn-line: var(--line);
+}
+.ui-btn[data-variant="primary"] {
+  --ui-btn-bg: var(--accent);
+  --ui-btn-fg: var(--on-accent);
+  --ui-btn-line: var(--accent);
+}
+.ui-btn[data-variant="ghost"] {
+  --ui-btn-bg: transparent;
+  --ui-btn-fg: var(--text-2);
+  --ui-btn-line: transparent;
+}
+.ui-btn[data-variant="warn"] {
+  --ui-btn-bg: transparent;
+  --ui-btn-fg: var(--warn);
+  --ui-btn-line: var(--warn);
+}
+.ui-btn[data-variant="secondary"]:hover:not(:disabled) {
+  --ui-btn-line: var(--text-3);
+}
+.ui-btn[data-variant="primary"]:hover:not(:disabled) {
+  --ui-btn-bg: var(--accent-hover);
+  --ui-btn-line: var(--accent-hover);
+}
+.ui-btn[data-variant="ghost"]:hover:not(:disabled) {
+  --ui-btn-bg: var(--surface-2);
+  --ui-btn-fg: var(--text);
+}
+.ui-btn[data-variant="warn"]:hover:not(:disabled) {
+  --ui-btn-bg: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
+/* An icon before a StableLabel: the label starts beside the icon, its reserved width after it */
+.ui-btn > svg ~ .ui-stable {
+  justify-items: start;
+}
+
+.ui-chip {
+  --ui-chip-line: var(--line);
+}
+
+/* PathPreview: a folder shown as a field you can click */
+.ui-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--field-h);
+  min-width: 0;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--field-r);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+.ui-path:hover:not([data-static]) {
+  border-color: var(--text-3);
+}
+.ui-path:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.ui-path[data-static] {
+  cursor: default;
+}
+.ui-chip:hover:not(:disabled):not([data-active="true"]) {
+  --ui-chip-line: var(--text-3);
+}
+
+.ui-seg-option {
+  --ui-seg-fg: var(--text-2);
+}
+.ui-seg-option:hover:not(:disabled) {
+  --ui-seg-fg: var(--text);
+}
+
+.ui-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 20px;
+  user-select: none;
+  touch-action: none;
+}
+.ui-slider[data-disabled] {
+  opacity: 0.45;
+}
+.ui-slider-track {
+  position: relative;
+  flex-grow: 1;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  overflow: hidden;
+}
+.ui-slider-range {
+  position: absolute;
+  height: 100%;
+  background: var(--accent);
+}
+.ui-slider-thumb {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 2px solid var(--slider-ring, var(--bg));
+  cursor: grab;
+}
+.ui-slider-thumb:active {
+  cursor: grabbing;
+}
+.ui-slider[data-disabled] .ui-slider-thumb {
+  background: var(--text-3);
+  cursor: not-allowed;
+}
+
+/* Touch: 44 px targets without changing the drawing */
+@media (pointer: coarse) {
+  .ui-check,
+  .ui-disclosure-summary {
+    min-height: 44px;
+  }
+  .ui-number,
+  .ui-number[data-size="sm"] {
+    --ui-field-h: 44px;
+  }
+  .ui-number input {
+    font-size: var(--fs-lg);
+  }
+  .ui-slider {
+    height: 44px;
+  }
+}
+
+[data-reduce-motion="true"] :is(.ui-tooltip, .ui-progress-fill),
+[data-reduce-motion="true"] :is(.ui-check-box, .ui-check-box svg, .ui-number, .ui-disclosure-chevron, .ui-card, .ui-card-mark) {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.ui-tooltip, .ui-progress-fill, .ui-check-box, .ui-check-box svg, .ui-number, .ui-disclosure-chevron, .ui-card, .ui-card-mark) {
+    animation: none;
+    transition: none;
+  }
+}

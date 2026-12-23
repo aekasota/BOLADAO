@@ -91,11 +91,17 @@ pub fn app_config_dir() -> PathBuf {
     #[cfg(windows)]
     let base = env::var_os("APPDATA")
         .map(PathBuf::from)
-        .or_else(|| env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Roaming")))
+        .or_else(|| {
+            env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Roaming"))
+        })
         .unwrap_or_else(|| PathBuf::from("."));
     #[cfg(not(windows))]
     let base = dirs::config_dir().unwrap_or_else(|| user_home().join(".config"));
-    let dir = base.join(DATA_DIR_NAME);
+    let dir = base.join(if cfg!(feature = "local-preview") {
+        "Boladao-Preview"
+    } else {
+        DATA_DIR_NAME
+    });
     let _ = fs::create_dir_all(&dir);
     dir
 }
@@ -106,11 +112,17 @@ pub fn app_local_dir() -> PathBuf {
     #[cfg(windows)]
     let base = env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
-        .or_else(|| env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Local")))
+        .or_else(|| {
+            env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Local"))
+        })
         .unwrap_or_else(|| PathBuf::from("."));
     #[cfg(not(windows))]
     let base = dirs::data_local_dir().unwrap_or_else(|| user_home().join(".local").join("share"));
-    let dir = base.join(DATA_DIR_NAME);
+    let dir = base.join(if cfg!(feature = "local-preview") {
+        "Boladao-Preview"
+    } else {
+        DATA_DIR_NAME
+    });
     let _ = fs::create_dir_all(&dir);
     dir
 }
@@ -188,7 +200,11 @@ pub fn default_video_root() -> PathBuf {
     if let Some(videos) = dirs::video_dir() {
         return videos.join(APP_NAME);
     }
-    let folder = if cfg!(target_os = "macos") { "Movies" } else { "Videos" };
+    let folder = if cfg!(target_os = "macos") {
+        "Movies"
+    } else {
+        "Videos"
+    };
     user_home().join(folder).join(APP_NAME)
 }
 
@@ -353,8 +369,8 @@ pub fn extract_drive_label(path: &Path) -> String {
 pub fn sanitize_windows_component(raw: &str) -> String {
     let mut cleaned = String::with_capacity(raw.len());
     for ch in raw.chars() {
-        let invalid = matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
-            || (ch as u32) < 32;
+        let invalid =
+            matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || (ch as u32) < 32;
         if invalid {
             cleaned.push('_');
         } else {
@@ -371,12 +387,24 @@ pub fn sanitize_windows_component(raw: &str) -> String {
         .trim()
         .to_ascii_uppercase();
 
+    // Devices of every Windows still supported, Windows 10's superscript ports and console
+    // buffers included (F11-10).
     let is_reserved = matches!(
         stem.as_str(),
         "CON"
             | "PRN"
             | "AUX"
             | "NUL"
+            | "CONIN$"
+            | "CONOUT$"
+            | "COM0"
+            | "COM¹"
+            | "COM²"
+            | "COM³"
+            | "LPT0"
+            | "LPT¹"
+            | "LPT²"
+            | "LPT³"
             | "COM1"
             | "COM2"
             | "COM3"
@@ -403,6 +431,31 @@ pub fn sanitize_windows_component(raw: &str) -> String {
         candidate.to_string()
     }
 }
+
+/// Longest text the app puts in a file name, in the unit the disk counts: UTF-16 on Windows,
+/// bytes on Linux and macOS, where a name holds 255 and each letter takes up to 4. The rest is
+/// for the id, the number, the extension and the suffixes of a download in progress
+/// (`.f137.mp4.part-Frag12.part`).
+pub(crate) const NAME_TEXT_MAX: usize = 180;
+
+/// The longest start of `text` that takes at most `max` units of a file name.
+pub(crate) fn clip_name(text: &str, max: usize) -> &str {
+    let mut used = 0;
+    let cut = text.char_indices().find(|(_, c)| {
+        used += if cfg!(windows) {
+            c.len_utf16()
+        } else {
+            c.len_utf8()
+        };
+        used > max
+    });
+    cut.map_or(text, |(at, _)| &text[..at])
+}
+
+/// How yt-dlp writes a text field (`%(title)s`). On Linux and macOS it is cut at
+/// `NAME_TEXT_MAX` bytes: `--trim-filenames` counts characters, and 80 of the "bold" letters
+/// many titles use, or of emoji, are 320 bytes, which no disk there takes.
+const TEXT_FIELD: &str = if cfg!(windows) { "s" } else { ".180B" };
 
 /// Converts a user-friendly template string with `{placeholders}` into a valid `yt-dlp` `--output` template
 /// with robust field fallbacks (`%(artist,creator,uploader,channel|Desconhecido)s`, etc.).
@@ -437,7 +490,10 @@ pub fn canonical_template(template: &str) -> String {
 
 /// yt-dlp field for the title, with the "untitled" fallback of the interface language.
 pub fn untitled_template() -> String {
-    format!("%(title|{})s", tr!(" Sem título", " Untitled", " Sin título"))
+    format!(
+        "%(title|{}){TEXT_FIELD}",
+        tr!("Sem título", "Untitled", "Sin título")
+    )
 }
 
 /// `{tipo}`, `{plataforma}`, `{canal}`, `{artista}`, `{playlist}`, `{album}`,
@@ -447,23 +503,30 @@ pub fn compile_ytdlp_output_template(template: &str) -> String {
     // Fallbacks for metadata the site does not provide, in the interface language.
     let kind = format!("%(boladao_kind|{})s", tr!("Mídia", "Media", "Medios"));
     let channel = format!(
-        "%(channel,uploader,creator,artist|{})s",
+        "%(channel,uploader,creator,artist|{}){TEXT_FIELD}",
         tr!("Canal", "Channel", "Canal")
     );
     let artist = format!(
-        "%(artist,creator,uploader,channel|{})s",
+        "%(artist,creator,uploader,channel|{}){TEXT_FIELD}",
         tr!("Artista", "Artist", "Artista")
     );
-    let loose = format!("%(playlist_title,album|{})s", tr!("Avulsos", "Loose", "Sueltos"));
+    let loose = format!(
+        "%(playlist_title,album|{}){TEXT_FIELD}",
+        tr!("Avulsos", "Loose", "Sueltos")
+    );
     let title = untitled_template();
-    let track = format!("%(track,title|{})s", tr!("Faixa", "Track", "Pista"));
+    let track = format!(
+        "%(track,title|{}){TEXT_FIELD}",
+        tr!("Faixa", "Track", "Pista")
+    );
+    let album = format!("%(album,playlist_title|Singles){TEXT_FIELD}");
     let replacements: &[(&str, &str)] = &[
         ("{tipo}", &kind),
         ("{plataforma}", "%(extractor_key|Web)s"),
         ("{canal}", &channel),
         ("{artista}", &artist),
         ("{playlist}", &loose),
-        ("{album}", "%(album,playlist_title|Singles)s"),
+        ("{album}", &album),
         ("{nn}", "%(playlist_index|01)02d"),
         ("{titulo}", &title),
         ("{faixa}", &track),
@@ -477,7 +540,9 @@ pub fn compile_ytdlp_output_template(template: &str) -> String {
         out = out.replace(token, ytdlp_expr);
     }
     // Strip leading slashes so `--paths home:<root>` stays authoritative
-    let out = out.trim_start_matches(std::path::MAIN_SEPARATOR).to_string();
+    let out = out
+        .trim_start_matches(std::path::MAIN_SEPARATOR)
+        .to_string();
     if out.ends_with(".%(ext)s") {
         out
     } else {
@@ -486,14 +551,17 @@ pub fn compile_ytdlp_output_template(template: &str) -> String {
 }
 
 /// Computes a safe `--trim-filenames` value considering root path depth and Windows MAX_PATH (259 chars).
-/// Linux and macOS have no such path limit, but each name holds 255 bytes: 80 characters fit
-/// even when every one takes 3 bytes (Japanese, Chinese, Korean).
+/// Linux and macOS have no such path limit: there each text field is also cut by bytes
+/// (`TEXT_FIELD`).
 pub fn compute_safe_trim_length(root_dir: &Path, template: &str) -> usize {
     if cfg!(not(windows)) {
         return 80;
     }
     let root_len = root_dir.to_string_lossy().chars().count();
-    let depth = template.matches('\\').count().saturating_add(template.matches('/').count());
+    let depth = template
+        .matches('\\')
+        .count()
+        .saturating_add(template.matches('/').count());
     // Leave comfortable headroom inside classic 259-char Win32 limit for `.part` / `.ytdl` / `(2)` suffixes
     let available = 235usize.saturating_sub(root_len + depth * 12);
     available.clamp(40, 180)
@@ -544,6 +612,9 @@ pub fn preview_output_path(root_dir: &Path, template: &str, sample: &PathPreview
         if clean.chars().count() > trim_limit {
             clean = clean.chars().take(trim_limit).collect();
         }
+        if cfg!(not(windows)) {
+            clean.truncate(clip_name(&clean, NAME_TEXT_MAX).len());
+        }
         if i + 1 == segments.len() {
             let ext = sample.ext.trim_start_matches('.');
             final_path.push(format!("{clean}.{ext}"));
@@ -590,34 +661,51 @@ pub fn deliver_keeping_both(
         })
         .collect();
 
-    let number = if targets.iter().any(|(_, to)| to.exists()) {
-        let taken = |n: u32| {
-            targets
-                .iter()
-                .any(|(_, to)| numbered(to, n, primary_stem).exists())
-        };
-        let mut n = 2;
-        while taken(n) {
-            n += 1;
-        }
-        Some(n)
-    } else {
-        None
-    };
-
-    let mut moved = Vec::with_capacity(targets.len());
-    for (from, to) in targets {
-        let to = match number {
-            Some(n) => numbered(&to, n, primary_stem),
-            None => to,
-        };
+    use std::io::{Error, ErrorKind};
+    if targets.is_empty() {
+        return Err(Error::new(ErrorKind::NotFound, "empty staging"));
+    }
+    for (_, to) in &targets {
         if let Some(parent) = to.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::rename(&from, &to)?;
-        moved.push((from, to));
     }
-    let _ = fs::remove_dir_all(staging);
+    let mut moved = Vec::with_capacity(targets.len());
+    'reserve: for n in 1..=10000 {
+        for (from, to) in &targets {
+            let dest = if n == 1 {
+                to.clone()
+            } else {
+                numbered(to, n, primary_stem)
+            };
+            // A link reserves the name atomically. On volumes without links,
+            // use exclusive creation, keeping the entire staging group until success.
+            let result = publish_exclusive(from, &dest);
+            if let Err(e) = result {
+                for (_, reserved) in moved.drain(..) {
+                    let _ = fs::remove_file(reserved);
+                }
+                if e.kind() == ErrorKind::AlreadyExists && n < 10000 {
+                    continue 'reserve;
+                }
+                return Err(e);
+            }
+            moved.push((from.clone(), dest));
+        }
+        break;
+    }
+    for (from, _) in &moved {
+        let _ = fs::remove_file(from);
+        for dir in from
+            .ancestors()
+            .skip(1)
+            .take_while(|d| d.starts_with(staging))
+        {
+            if fs::remove_dir(dir).is_err() {
+                break;
+            }
+        }
+    }
     Ok(moved)
 }
 
@@ -640,6 +728,14 @@ fn numbered(path: &Path, n: u32, primary_stem: &str) -> PathBuf {
     path.with_file_name(renamed)
 }
 
+/// Whether `a` and `b` are the same file. The disk may spell a name its own way (another case on
+/// Windows; on a Mac's HFS+ disk, "ã" as "a" plus a combining tilde), so text alone is not enough.
+pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
+    a == b
+        || cfg!(windows) && a.as_os_str().eq_ignore_ascii_case(b.as_os_str())
+        || crate::studio::same_file(a, b)
+}
+
 fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
@@ -648,7 +744,11 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     };
     for entry in entries {
         let path = entry?.path();
-        if path.is_dir() {
+        let kind = fs::symlink_metadata(&path)?.file_type();
+        if !kind.is_dir() && !kind.is_file() {
+            return Err(std::io::ErrorKind::InvalidData.into());
+        }
+        if kind.is_dir() {
             collect_files(&path, out)?;
         } else {
             out.push(path);
@@ -657,23 +757,26 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Whether `path` was created before `moment` (false when it is missing or the disk keeps no
-/// creation time).
+/// Whether `path` was created before `moment` (false when it is missing). A disk that keeps no
+/// creation time (an NTFS one mounted by ntfs-3g, some network ones) answers by the last change,
+/// which some round down by up to 2 s: a file the app has just written is never older than that.
 pub fn created_before(path: &Path, moment: std::time::SystemTime) -> bool {
-    fs::metadata(path)
-        .and_then(|m| m.created())
-        .map(|created| created < moment)
-        .unwrap_or(false)
+    let Ok(meta) = fs::metadata(path) else {
+        return false;
+    };
+    match (meta.created(), meta.modified()) {
+        (Ok(created), _) => created < moment,
+        (_, Ok(changed)) => changed + std::time::Duration::from_secs(2) < moment,
+        _ => false,
+    }
 }
 
-/// Cleans leftover `.boladao-tmp` folders inside configured library roots at startup (only when no active jobs own them).
-/// Removes `<root>\.boladao-tmp` for each root. Callers must only pass folders where no job can still
-/// resume from its partial files (see `QueueManager::clean_temp_if_idle`).
+/// Never infer ownership of leftover downloads from the queue alone.
 pub fn cleanup_stale_temp_dirs(roots: &[PathBuf]) {
     for root in roots {
         let tmp = root.join(TEMP_SUBDIR_NAME);
         if tmp.is_dir() {
-            let _ = fs::remove_dir_all(&tmp);
+            let _ = fs::remove_dir(&tmp);
         }
     }
 }
@@ -681,13 +784,32 @@ pub fn cleanup_stale_temp_dirs(roots: &[PathBuf]) {
 /// Program that opens files and links with the user's default app: `open` on macOS,
 /// `xdg-open` on Linux.
 #[cfg(unix)]
-const OPENER: &str = if cfg!(target_os = "macos") { "/usr/bin/open" } else { "xdg-open" };
+const OPENER: &str = if cfg!(target_os = "macos") {
+    "/usr/bin/open"
+} else {
+    "xdg-open"
+};
+
+/// A program of the system, without what an AppImage puts in the environment.
+#[cfg(unix)]
+pub(crate) fn system_command(program: &str) -> std::process::Command {
+    #[allow(unused_mut)]
+    let mut cmd = std::process::Command::new(program);
+    #[cfg(target_os = "linux")]
+    for (name, value) in crate::winproc::appimage_leftovers() {
+        match value {
+            Some(value) => cmd.env(name, value),
+            None => cmd.env_remove(name),
+        };
+    }
+    cmd
+}
 
 /// Starts `program` without waiting for it; a thread reaps it so it never lingers as a zombie.
 #[cfg(unix)]
 fn spawn_detached(program: &str, args: &[&std::ffi::OsStr]) -> std::io::Result<()> {
     use std::process::Stdio;
-    let mut child = std::process::Command::new(program)
+    let mut child = system_command(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -701,26 +823,67 @@ fn spawn_detached(program: &str, args: &[&std::ffi::OsStr]) -> std::io::Result<(
 
 /// Opens a file with the default OS handler (`ShellExecute`, `open`, `xdg-open`).
 pub fn open_file_default(path: &Path) -> Result<(), String> {
-    if !path.exists() {
-        return Err(tr!("Arquivo não encontrado no disco.", "File not found on disk.", "Archivo no encontrado en el disco."));
+    if !path.is_file() {
+        return Err(tr!(
+            "Arquivo não encontrado no disco.",
+            "File not found on disk.",
+            "Archivo no encontrado en el disco."
+        ));
     }
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        std::process::Command::new("rundll32.exe")
-            .arg("url.dll,FileProtocolHandler")
-            .arg(path)
-            .creation_flags(crate::winproc::CREATE_NO_WINDOW_FLAG)
-            .spawn()
-            .map_err(|e| tr!("Falha ao abrir arquivo: {e}", "Couldn't open the file: {e}", "No se pudo abrir el archivo: {e}"))?;
-        Ok(())
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::{
+            Shell::{ShellExecuteW, SE_ERR_NOASSOC},
+            WindowsAndMessaging::SW_SHOWNORMAL,
+        };
+        let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
+        let wide: Vec<_> = dunce::simplified(&absolute)
+            .as_os_str()
+            .encode_wide()
+            .chain(Some(0))
+            .collect();
+        let _com = ShellApartment::enter()?;
+        // Hand the path directly to the registered app, including packaged Windows
+        // players. No command line or URL parsing of spaces, #, % or Unicode.
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                wide.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            ) as isize
+        };
+        if result > 32 {
+            Ok(())
+        } else if result == SE_ERR_NOASSOC as isize {
+            Err(tr!(
+                "Escolha um aplicativo padrão para esse formato no Windows.",
+                "Choose a default Windows app for this format.",
+                "Elige una aplicación predeterminada en Windows para este formato."
+            ))
+        } else {
+            Err(tr!(
+                "O Windows não conseguiu abrir o arquivo (código {result}).",
+                "Windows couldn't open the file (code {result}).",
+                "Windows no pudo abrir el archivo (código {result})."
+            ))
+        }
     }
     #[cfg(unix)]
     {
         // An absolute path starts with `/`, so `open` and `xdg-open` never take it for an option.
         std::path::absolute(path)
             .and_then(|path| spawn_detached(OPENER, &[path.as_os_str()]))
-            .map_err(|e| tr!("Falha ao abrir arquivo: {e}", "Couldn't open the file: {e}", "No se pudo abrir el archivo: {e}"))
+            .map_err(|e| {
+                tr!(
+                    "Falha ao abrir arquivo: {e}",
+                    "Couldn't open the file: {e}",
+                    "No se pudo abrir el archivo: {e}"
+                )
+            })
     }
 }
 
@@ -737,53 +900,159 @@ pub fn open_url_default(url: &str) -> Result<(), String> {
             .arg(url)
             .creation_flags(crate::winproc::CREATE_NO_WINDOW_FLAG)
             .spawn()
-            .map_err(|e| tr!("Falha ao abrir o navegador: {e}", "Couldn't open the browser: {e}", "No se pudo abrir el navegador: {e}"))?;
+            .map_err(|e| {
+                tr!(
+                    "Falha ao abrir o navegador: {e}",
+                    "Couldn't open the browser: {e}",
+                    "No se pudo abrir el navegador: {e}"
+                )
+            })?;
         Ok(())
     }
     #[cfg(unix)]
     {
-        spawn_detached(OPENER, &[std::ffi::OsStr::new(url)])
-            .map_err(|e| tr!("Falha ao abrir o navegador: {e}", "Couldn't open the browser: {e}", "No se pudo abrir el navegador: {e}"))
+        spawn_detached(OPENER, &[std::ffi::OsStr::new(url)]).map_err(|e| {
+            tr!(
+                "Falha ao abrir o navegador: {e}",
+                "Couldn't open the browser: {e}",
+                "No se pudo abrir el navegador: {e}"
+            )
+        })
     }
 }
 
-/// Shows the file selected in the system's file manager: `explorer.exe /select,<path>` on
+#[cfg(windows)]
+fn explorer_target(path: &Path) -> Option<(PathBuf, bool)> {
+    if path.as_os_str().is_empty() {
+        return None;
+    }
+    let absolute = std::path::absolute(path).ok()?;
+    let path = dunce::simplified(&absolute);
+    if path.is_file() {
+        Some((path.to_owned(), true))
+    } else if path.is_dir() {
+        Some((path.to_owned(), false))
+    } else {
+        path.parent()
+            .filter(|p| p.is_dir())
+            .map(|p| (p.to_owned(), false))
+    }
+}
+
+#[cfg(windows)]
+struct ShellApartment(bool);
+
+#[cfg(windows)]
+impl ShellApartment {
+    fn enter() -> Result<Self, String> {
+        use windows_sys::Win32::{
+            Foundation::RPC_E_CHANGED_MODE,
+            System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED},
+        };
+        // RPC_E_CHANGED_MODE means this thread already belongs to another apartment.
+        let hr = unsafe { CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) };
+        if hr < 0 && hr != RPC_E_CHANGED_MODE {
+            return Err(std::io::Error::from_raw_os_error(hr).to_string());
+        }
+        Ok(Self(hr >= 0))
+    }
+}
+
+#[cfg(windows)]
+impl Drop for ShellApartment {
+    fn drop(&mut self) {
+        if self.0 {
+            // Balance both S_OK and S_FALSE on the calling thread.
+            unsafe { windows_sys::Win32::System::Com::CoUninitialize() };
+        }
+    }
+}
+
+#[cfg(windows)]
+fn select_in_shell(path: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::{
+        System::Com::CoTaskMemFree,
+        UI::Shell::{SHOpenFolderAndSelectItems, SHParseDisplayName},
+    };
+    let wide: Vec<_> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // Explorer parses a quoted "/select,path with spaces" as one invalid switch.
+    // Give the Shell an absolute item identifier instead of a command line.
+    let Ok(_com) = ShellApartment::enter() else {
+        return false;
+    };
+    unsafe {
+        let mut item = std::ptr::null_mut();
+        let parsed = SHParseDisplayName(
+            wide.as_ptr(),
+            std::ptr::null_mut(),
+            &mut item,
+            0,
+            std::ptr::null_mut(),
+        );
+        let shown = parsed >= 0
+            && !item.is_null()
+            && SHOpenFolderAndSelectItems(item, 0, std::ptr::null(), 0) >= 0;
+        CoTaskMemFree(item.cast());
+        shown
+    }
+}
+
+/// Shows the file selected in the system's file manager: native Shell selection on
 /// Windows, Finder (`open -R`) on macOS, and on Linux the file manager's `ShowItems` (GNOME
 /// Files, Dolphin, Nemo...), falling back to opening the folder.
 pub fn reveal_in_explorer(path: &Path) -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        if path.exists() {
-            let mut select_arg = std::ffi::OsString::from("/select,");
-            select_arg.push(path.as_os_str());
-            std::process::Command::new("explorer.exe")
-                .arg(select_arg)
-                .creation_flags(crate::winproc::CREATE_NO_WINDOW_FLAG)
-                .spawn()
-                .map_err(|e| tr!("Falha ao abrir pasta: {e}", "Couldn't open the folder: {e}", "No se pudo abrir la carpeta: {e}"))?;
-        } else if let Some(parent) = path.parent().filter(|p| p.exists()) {
-            std::process::Command::new("explorer.exe")
-                .arg(parent)
-                .creation_flags(crate::winproc::CREATE_NO_WINDOW_FLAG)
-                .spawn()
-                .map_err(|e| tr!("Falha ao abrir pasta: {e}", "Couldn't open the folder: {e}", "No se pudo abrir la carpeta: {e}"))?;
-        } else {
-            return Err(tr!("Pasta ou arquivo não encontrado.", "Folder or file not found.", "Carpeta o archivo no encontrado."));
+        let missing = || {
+            tr!(
+                "Pasta ou arquivo não encontrado.",
+                "Folder or file not found.",
+                "Carpeta o archivo no encontrado."
+            )
+        };
+        let (target, select) = explorer_target(path).ok_or_else(missing)?;
+        if select && select_in_shell(&target) {
+            return Ok(());
         }
+        let folder = if select {
+            target.parent().ok_or_else(missing)?
+        } else {
+            &target
+        };
+        std::process::Command::new("explorer.exe")
+            .arg(folder)
+            .creation_flags(crate::winproc::CREATE_NO_WINDOW_FLAG)
+            .spawn()
+            .map_err(|e| {
+                tr!(
+                    "Falha ao abrir pasta: {e}",
+                    "Couldn't open the folder: {e}",
+                    "No se pudo abrir la carpeta: {e}"
+                )
+            })?;
         Ok(())
     }
     #[cfg(unix)]
     {
         let fail = |e: std::io::Error| {
-            tr!("Falha ao abrir pasta: {e}", "Couldn't open the folder: {e}", "No se pudo abrir la carpeta: {e}")
+            tr!(
+                "Falha ao abrir pasta: {e}",
+                "Couldn't open the folder: {e}",
+                "No se pudo abrir la carpeta: {e}"
+            )
         };
         // An absolute path starts with `/`, so `open` and `xdg-open` never take it for an option.
         let absolute = std::path::absolute(path).map_err(&fail)?;
         let path = absolute.as_path();
         if !path.exists() {
             let parent = path.parent().filter(|p| p.exists()).ok_or_else(|| {
-                tr!("Pasta ou arquivo não encontrado.", "Folder or file not found.", "Carpeta o archivo no encontrado.")
+                tr!(
+                    "Pasta ou arquivo não encontrado.",
+                    "Folder or file not found.",
+                    "Carpeta o archivo no encontrado."
+                )
             })?;
             return spawn_detached(OPENER, &[parent.as_os_str()]).map_err(fail);
         }
@@ -797,7 +1066,7 @@ pub fn reveal_in_explorer(path: &Path) -> Result<(), String> {
         #[cfg(not(target_os = "macos"))]
         {
             let shown = url::Url::from_file_path(path).ok().is_some_and(|uri| {
-                std::process::Command::new("dbus-send")
+                system_command("dbus-send")
                     .args([
                         "--session",
                         "--print-reply",
@@ -826,6 +1095,54 @@ mod tests {
     use super::*;
 
     #[test]
+    fn open_file_rejects_directories_and_missing_files_before_launch() {
+        let root = tempfile::tempdir().unwrap();
+        assert!(open_file_default(root.path()).is_err());
+        assert!(open_file_default(&root.path().join("Áudio, #1 ausente.mp3")).is_err());
+    }
+
+    /// Also worth running inside a real AppImage's environment: there, without this, `env` and
+    /// `dbus-send` do not even start on a system newer than the AppImage's libraries.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn programs_of_the_system_start_without_the_appimage_folders() {
+        let out = system_command("env").output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if let Some(dir) = env::var_os("APPDIR") {
+            let shown = String::from_utf8_lossy(&out.stdout).into_owned();
+            let inside = format!("{}/", dir.to_string_lossy());
+            assert!(!shown.contains(&inside), "{shown}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn explorer_selects_files_and_opens_directories_in_place() {
+        let root = tempfile::tempdir().unwrap();
+        // The temp folder may be given by its short name (`RUNNER~1`); Explorer gets the long one.
+        let long = dunce::canonicalize(root.path()).unwrap();
+        let dir = long.join("Coleção de vídeos, 2026");
+        fs::create_dir(&dir).unwrap();
+        for name in ["Áudio, teste 01.mp3", "Vídeo (HD) [1].mp4"] {
+            let file = dir.join(name);
+            fs::write(&file, b"test").unwrap();
+            let extended = file.canonicalize().unwrap();
+            assert_eq!(explorer_target(&extended), Some((file, true)));
+        }
+        assert_eq!(explorer_target(&dir), Some((dir.clone(), false)));
+        assert_eq!(
+            explorer_target(&dir.join("moved.mp3")),
+            Some((dir.clone(), false))
+        );
+        assert_eq!(explorer_target(&dir.join("gone/file.mp4")), None);
+        assert_eq!(explorer_target(Path::new("")), None);
+    }
+
+    #[test]
     fn sanitizes_windows_reserved_and_illegal_names() {
         assert_eq!(sanitize_windows_component("CON"), "_CON");
         assert_eq!(sanitize_windows_component("nul.txt"), "_nul.txt");
@@ -841,34 +1158,61 @@ mod tests {
     fn compiles_templates_to_ytdlp_output_spec() {
         // Templates written with either slash compile with the system's own separator.
         let sep = std::path::MAIN_SEPARATOR_STR;
+        // `~`: how a text field ends, with its limit in bytes outside Windows.
+        let written = |t: &str| t.replace('\\', sep).replace('~', TEXT_FIELD);
         let audio = compile_ytdlp_output_template("{artista}\\{album}\\{faixa}");
         assert_eq!(
             audio,
-            "%(artist,creator,uploader,channel|Artista)s\\%(album,playlist_title|Singles)s\\%(track,title|Faixa)s.%(ext)s"
-                .replace('\\', sep)
+            written("%(artist,creator,uploader,channel|Artista)~\\%(album,playlist_title|Singles)~\\%(track,title|Faixa)~.%(ext)s")
         );
 
         let video = compile_ytdlp_output_template("{plataforma}/{canal}/{titulo} [{id}]");
         assert_eq!(
             video,
-            "%(extractor_key|Web)s\\%(channel,uploader,creator,artist|Canal)s\\%(title| Sem título)s [%(id)s].%(ext)s"
-                .replace('\\', sep)
+            written("%(extractor_key|Web)s\\%(channel,uploader,creator,artist|Canal)~\\%(title|Sem título)~ [%(id)s].%(ext)s")
         );
     }
 
     #[cfg(unix)]
     #[test]
     fn previews_keep_every_name_within_255_bytes() {
-        let sample = PathPreviewSample {
-            title: "長".repeat(200),
-            creator: "CON".to_string(),
-            ext: "mp4".to_string(),
-            ..Default::default()
-        };
-        let preview = preview_output_path(Path::new("/home/ana/Vídeos/Boladão"), "{canal}\\{titulo}", &sample);
-        assert_eq!(preview.parent().unwrap().file_name().unwrap(), "_CON");
-        let name = preview.file_name().unwrap().to_string_lossy();
-        assert!(name.len() <= 255, "nome com {} bytes", name.len());
+        for letter in ["長", "𝗩"] {
+            let sample = PathPreviewSample {
+                title: letter.repeat(200),
+                creator: "CON".to_string(),
+                ext: "mp4".to_string(),
+                ..Default::default()
+            };
+            let preview = preview_output_path(
+                Path::new("/home/ana/Vídeos/Boladão"),
+                "{canal}\\{titulo}",
+                &sample,
+            );
+            assert_eq!(preview.parent().unwrap().file_name().unwrap(), "_CON");
+            let name = preview.file_name().unwrap().to_string_lossy();
+            assert!(name.len() <= 255, "nome com {} bytes", name.len());
+            assert!(name.starts_with(letter));
+        }
+    }
+
+    #[test]
+    fn a_name_is_cut_between_letters_in_the_units_of_the_disk() {
+        assert_eq!(clip_name("Vídeo", 180), "Vídeo");
+        assert_eq!(clip_name("", 3), "");
+        let bold = "𝗩".repeat(100);
+        // 4 bytes, or 2 UTF-16 units, each.
+        let fit = if cfg!(windows) { 90 } else { 45 };
+        assert_eq!(clip_name(&bold, 181).chars().count(), fit);
+        // A name with the longest text and the longest suffixes is still one the disk takes.
+        let dir = tempfile::tempdir().unwrap();
+        for letter in ["a", "ã", "長", "𝗩"] {
+            let text = letter.repeat(255);
+            let name = format!(
+                "01 - {} (2) [dQw4w9WgXcQ].f137.mp4.part-Frag12.part",
+                clip_name(&text, NAME_TEXT_MAX)
+            );
+            fs::write(dir.path().join(&name), b"x").unwrap();
+        }
     }
 
     #[cfg(windows)]
@@ -911,12 +1255,50 @@ mod tests {
         let moved = deliver_keeping_both(&staging, &root, "Faixa").unwrap();
 
         assert_eq!(fs::read_to_string(dir.join("Faixa.mp3")).unwrap(), "old");
-        assert_eq!(fs::read_to_string(dir.join("Faixa (2).pt.srt")).unwrap(), "old subs");
-        assert_eq!(fs::read_to_string(dir.join("Faixa (3).mp3")).unwrap(), "new");
+        assert_eq!(
+            fs::read_to_string(dir.join("Faixa (2).pt.srt")).unwrap(),
+            "old subs"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join("Faixa (3).mp3")).unwrap(),
+            "new"
+        );
         // The subtitles take the same number, so players still pair them with the audio.
-        assert_eq!(fs::read_to_string(dir.join("Faixa (3).pt.srt")).unwrap(), "new subs");
+        assert_eq!(
+            fs::read_to_string(dir.join("Faixa (3).pt.srt")).unwrap(),
+            "new subs"
+        );
         assert!(moved.contains(&(staged_dir.join("Faixa.mp3"), dir.join("Faixa (3).mp3"))));
         assert!(!staging.exists());
+    }
+
+    #[test]
+    fn simultaneous_delivery_never_overwrites() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::thread::scope(|scope| {
+            for i in 0..6u8 {
+                scope.spawn(move || {
+                    let staging = root.join(i.to_string());
+                    fs::create_dir(&staging).unwrap();
+                    for name in ["clip.mp4", "clip.pt.srt"] {
+                        fs::write(staging.join(name), [i]).unwrap();
+                    }
+                    deliver_keeping_both(&staging, root, "clip").unwrap();
+                });
+            }
+        });
+        for n in 1..=6 {
+            let name = if n == 1 {
+                "clip".into()
+            } else {
+                format!("clip ({n})")
+            };
+            assert_eq!(
+                fs::read(root.join(format!("{name}.mp4"))).unwrap(),
+                fs::read(root.join(format!("{name}.pt.srt"))).unwrap()
+            );
+        }
     }
 
     #[test]
@@ -933,8 +1315,51 @@ mod tests {
 
         assert_eq!(moved.len(), 2);
         assert_eq!(fs::read_to_string(root.join("clip.mp4")).unwrap(), "video");
-        assert_eq!(fs::read_to_string(root.join("01 - Intro.mp4")).unwrap(), "chapter");
-        assert_eq!(fs::read_to_string(root.join("clip (2).mp4")).unwrap(), "unrelated");
+        assert_eq!(
+            fs::read_to_string(root.join("01 - Intro.mp4")).unwrap(),
+            "chapter"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("clip (2).mp4")).unwrap(),
+            "unrelated"
+        );
+    }
+
+    #[test]
+    fn device_names_of_older_windows_get_the_prefix_too() {
+        // Windows 10 still opens these as devices; Windows 11 only as ordinary names.
+        for name in [
+            "COM¹",
+            "COM²",
+            "COM³",
+            "LPT¹",
+            "LPT²",
+            "LPT³",
+            "COM0",
+            "LPT0",
+            "CONIN$",
+            "CONOUT$",
+            "conin$.txt",
+            "COM².mp3",
+        ] {
+            assert_eq!(
+                sanitize_windows_component(name),
+                format!("_{name}"),
+                "{name}"
+            );
+        }
+        assert_eq!(sanitize_windows_component("COMPRA²"), "COMPRA²");
+        assert_eq!(sanitize_windows_component("CONINHO"), "CONINHO");
+    }
+
+    #[test]
+    fn the_untitled_fallback_has_no_leading_space() {
+        assert!(
+            !untitled_template().contains("| "),
+            "{}",
+            untitled_template()
+        );
+        assert!(!compile_ytdlp_output_template("{titulo}").contains("| "));
     }
 
     #[test]
@@ -947,6 +1372,100 @@ mod tests {
 
         assert!(created_before(&file, now + Duration::from_secs(60)));
         assert!(!created_before(&file, now - Duration::from_secs(3600)));
-        assert!(!created_before(&tmp.path().join("missing.mp3"), now + Duration::from_secs(60)));
+        assert!(!created_before(
+            &tmp.path().join("missing.mp3"),
+            now + Duration::from_secs(60)
+        ));
     }
 }
+
+/// The mark a profile leaves in each job folder it creates (F10-3): a destination two profiles
+/// share never loses one profile's downloads when the other opens.
+pub const OWNER_FILE: &str = ".perfil";
+
+/// Short identity of the profile whose data lives in `profile_dir`.
+pub fn profile_tag_for(profile_dir: &Path) -> String {
+    use sha2::{Digest, Sha256};
+    let key = profile_dir.to_string_lossy().to_lowercase();
+    hex::encode(Sha256::digest(key.as_bytes()))
+        .chars()
+        .take(16)
+        .collect()
+}
+
+/// Marks `job_dir` as this profile's, creating it if needed.
+pub(crate) fn mark_owner(job_dir: &Path, tag: &str) -> std::io::Result<()> {
+    fs::create_dir_all(job_dir)?;
+    let mark = job_dir.join(OWNER_FILE);
+    if fs::read_to_string(&mark).ok().as_deref() == Some(tag) {
+        return Ok(());
+    }
+    fs::write(mark, tag)
+}
+
+/// The profile mark of `job_dir`, if it has one.
+pub(crate) fn owner_of(job_dir: &Path) -> Option<String> {
+    fs::read_to_string(job_dir.join(OWNER_FILE))
+        .ok()
+        .map(|t| t.trim().to_owned())
+}
+
+/// Every file under `dir` (none when it is missing); links are not followed.
+pub(crate) fn walk_files(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        let Ok(entries) = fs::read_dir(&next) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            match entry.file_type() {
+                Ok(t) if t.is_dir() => pending.push(entry.path()),
+                Ok(t) if t.is_file() => found.push(entry.path()),
+                _ => {}
+            }
+        }
+    }
+    found
+}
+
+/// Writes `bytes` beside `path` and renames over it: an existing file is replaced in one step
+/// and a failed write leaves the old one in place.
+pub(crate) fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let name = path
+        .file_name()
+        .ok_or(std::io::ErrorKind::InvalidInput)?
+        .to_string_lossy();
+    let tmp = path.with_file_name(format!(".{name}.{}.tmp", uuid::Uuid::new_v4().simple()));
+    let written = fs::File::create_new(&tmp).and_then(|mut file| {
+        file.write_all(bytes)?;
+        file.sync_all()
+    });
+    let result = written.and_then(|_| fs::rename(&tmp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
+}
+
+pub(crate) fn publish_exclusive(from: &Path, dest: &Path) -> std::io::Result<()> {
+    use std::io::ErrorKind;
+    match fs::hard_link(from, &dest) {
+        Err(e) if e.kind() != ErrorKind::AlreadyExists => {
+            fs::File::create_new(&dest).and_then(|mut out| {
+                let result = fs::File::open(from)
+                    .and_then(|mut src| std::io::copy(&mut src, &mut out))
+                    .and_then(|_| out.sync_all());
+                if result.is_err() {
+                    drop(out);
+                    let _ = fs::remove_file(&dest);
+                }
+                result
+            })
+        }
+        result => result,
+    }
+}
+
+pub(crate) mod publication;

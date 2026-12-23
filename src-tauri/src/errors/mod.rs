@@ -21,9 +21,24 @@ pub struct JobError {
     pub suggest_impersonate: bool,
 }
 
-/// Maps `yt-dlp` or `ffmpeg` stderr text into clear Brazilian Portuguese messages and actionable recovery options (Section 9.6).
+/// Maps `yt-dlp` or `ffmpeg` stderr text into clear Brazilian Portuguese messages and actionable recovery options.
 pub fn map_stderr_to_job_error(stderr: &str, platform_id: &str, drive_label: &str) -> JobError {
     let lower = stderr.to_ascii_lowercase();
+
+    if lower.contains("drm protected") || lower.contains("use drm protection") {
+        return JobError {
+            code: "drm".to_string(),
+            message_pt: tr!(
+                "Esse conteúdo tem proteção DRM. O yt-dlp não baixa daqui.",
+                "This content is DRM protected. yt-dlp can't download it.",
+                "Este contenido tiene protección DRM. yt-dlp no puede descargarlo."
+            ),
+            hint_pt: None,
+            action: ErrorAction::None,
+            transient: false,
+            suggest_impersonate: false,
+        };
+    }
 
     if lower.contains("sign in to confirm you’re not a bot")
         || lower.contains("sign in to confirm you're not a bot")
@@ -32,12 +47,12 @@ pub fn map_stderr_to_job_error(stderr: &str, platform_id: &str, drive_label: &st
         return JobError {
             code: "bot_check".to_string(),
             message_pt: tr!(
-                "O YouTube pediu login pra confirmar que você não é robô.",
+                "O YouTube pediu login para confirmar que você não é robô.",
                 "YouTube asked for a sign-in to confirm you're not a bot.",
                 "YouTube pidió iniciar sesión para confirmar que no eres un robot."
             ),
             hint_pt: Some(tr!(
-                "Conecte uma conta secundária em Ajustes → Contas ou tente novamente em alguns minutos.",
+                "Conecte uma conta secundária em Ajustes → Contas ou tente de novo em alguns minutos.",
                 "Connect a secondary account in Settings → Accounts or try again in a few minutes.",
                 "Conecta una cuenta secundaria en Ajustes → Cuentas o vuelve a intentarlo en unos minutos."
             )),
@@ -58,7 +73,7 @@ pub fn map_stderr_to_job_error(stderr: &str, platform_id: &str, drive_label: &st
                 "Demasiadas solicitudes. La app esperará y volverá a intentarlo."
             ),
             hint_pt: Some(tr!(
-                "Reduzir a concorrência em Ajustes → Rede ajuda a evitar bloqueios temporários.",
+                "Diminuir os downloads simultâneos em Ajustes → Rede e banda ajuda a evitar bloqueios temporários.",
                 "Lowering simultaneous downloads in Settings → Network helps avoid temporary blocks.",
                 "Reducir las descargas simultáneas en Ajustes → Red ayuda a evitar bloqueos temporales."
             )),
@@ -96,7 +111,11 @@ pub fn map_stderr_to_job_error(stderr: &str, platform_id: &str, drive_label: &st
         };
     }
 
-    if lower.contains("not available in your country")
+    // Before "video unavailable": YouTube words a regional block as "Video unavailable. The
+    // uploader has not made this video available in your country".
+    if lower.contains("available in your country")
+        || lower.contains("not available from your location")
+        || lower.contains("geo restriction")
         || lower.contains("geo-restricted")
         || lower.contains("blocked it in your country")
     {
@@ -137,7 +156,7 @@ pub fn map_stderr_to_job_error(stderr: &str, platform_id: &str, drive_label: &st
         return JobError {
             code: "format_unavailable".to_string(),
             message_pt: tr!(
-                "Esse formato não existe pra essa mídia.",
+                "Esse formato não existe para essa mídia.",
                 "This format isn't available for this media.",
                 "Este formato no está disponible para este contenido."
             ),
@@ -155,6 +174,7 @@ pub fn map_stderr_to_job_error(stderr: &str, platform_id: &str, drive_label: &st
     if lower.contains("no space left on device")
         || lower.contains("not enough space on the disk")
         || lower.contains("errno 28")
+        || lower.contains("disk quota exceeded")
     {
         return JobError {
             code: "disk_full".to_string(),
@@ -218,7 +238,7 @@ pub fn map_stderr_to_job_error(stderr: &str, platform_id: &str, drive_label: &st
         };
     }
 
-    // Cloudflare / anti-bot 403 -> triggers one silent `--impersonate` retry (Section 7.5)
+    // Cloudflare / anti-bot 403 -> triggers one silent `--impersonate` retry
     if lower.contains("cloudflare")
         || lower.contains("http error 403")
         || lower.contains("just a moment")
@@ -241,12 +261,34 @@ pub fn map_stderr_to_job_error(stderr: &str, platform_id: &str, drive_label: &st
         };
     }
 
-    if lower.contains("timed out")
-        || lower.contains("connection reset")
-        || lower.contains("network is unreachable")
-        || lower.contains("http error 50")
-        || lower.contains("http error 52")
-        || lower.contains("fragment")
+    // Offline, DNS and dropped connections, as Python, Linux, macOS and Windows word them.
+    const NETWORK: &[&str] = &[
+        "timed out",
+        "did not properly respond",
+        "connection reset",
+        "forcibly closed",
+        "connection aborted",
+        "connection refused",
+        "actively refused",
+        "remote end closed connection",
+        "unreachable",
+        "getaddrinfo failed",
+        "failed to resolve '",
+        "name resolution",
+        "name or service not known",
+        "nodename nor servname",
+        "more expected",
+        "http error 50",
+        "http error 52",
+    ];
+    if NETWORK.iter().any(|w| lower.contains(w))
+        // HLS progress lines mention fragments in every download; only a fragment error counts.
+        || lower.lines().any(|line| {
+            line.contains("fragment")
+                && ["error", "unable", "not found", "retrying", "giving up"]
+                    .iter()
+                    .any(|w| line.contains(w))
+        })
         || lower.contains("eof occurred")
     {
         return JobError {
@@ -271,7 +313,8 @@ pub fn map_stderr_to_job_error(stderr: &str, platform_id: &str, drive_label: &st
     let summary = stderr
         .lines()
         .rev()
-        .find(|l| l.contains("ERROR:") || !l.trim().is_empty())
+        .find(|l| l.contains("ERROR:"))
+        .or_else(|| stderr.lines().rev().find(|l| !l.trim().is_empty()))
         .map(|l| l.trim().trim_start_matches("ERROR:").trim().to_string())
         .unwrap_or_else(|| {
             tr!(
@@ -284,17 +327,114 @@ pub fn map_stderr_to_job_error(stderr: &str, platform_id: &str, drive_label: &st
     JobError {
         code: "unknown".to_string(),
         message_pt: tr!(
-            "Não deu pra concluir: {summary}",
+            "Não foi possível concluir: {summary}",
             "Couldn't finish: {summary}",
             "No se pudo completar: {summary}"
         ),
         hint_pt: Some(tr!(
-                "Abra o log do item para ver os detalhes técnicos.",
-                "Open the item's log to see the technical details.",
-                "Abre el registro del elemento para ver los detalles técnicos."
-            )),
+            "Abra o log do item para ver os detalhes técnicos.",
+            "Open the item's log to see the technical details.",
+            "Abre el registro del elemento para ver los detalles técnicos."
+        )),
         action: ErrorAction::Retry,
         transient: false,
         suggest_impersonate: false,
+    }
+}
+
+#[test]
+fn drm_protected_media_has_its_own_code() {
+    for stderr in [
+        "ERROR: [youtube] abc123: This video is DRM protected",
+        "ERROR: The requested site is known to use DRM protection. It will not be supported.",
+    ] {
+        let error = map_stderr_to_job_error(stderr, "youtube", "C:");
+        assert_eq!(error.code, "drm", "{stderr}");
+        assert!(!error.transient && !error.suggest_impersonate);
+    }
+    // A fragment error mentioning nothing about DRM stays a network hiccup.
+    assert_eq!(
+        map_stderr_to_job_error("ERROR: fragment 3 not found", "youtube", "C:").code,
+        "network_transient"
+    );
+}
+
+#[test]
+fn geo_blocks_use_the_messages_yt_dlp_prints() {
+    for stderr in [
+        "ERROR: [youtube] abc123: The uploader has not made this video available in your country",
+        "ERROR: [youtube] abc123: Video unavailable. The uploader has not made this video available in your country",
+        "ERROR: [globo] 123: This video is not available from your location due to geo restriction",
+    ] {
+        assert_eq!(
+            map_stderr_to_job_error(stderr, "youtube", "C:").code,
+            "geo_blocked",
+            "{stderr}"
+        );
+    }
+    assert_eq!(
+        map_stderr_to_job_error(
+            "ERROR: [youtube] abc123: Video unavailable",
+            "youtube",
+            "C:"
+        )
+        .code,
+        "unavailable"
+    );
+}
+
+#[test]
+fn offline_and_dropped_connections_are_transient() {
+    for stderr in [
+        "ERROR: [youtube] abc123: Unable to download API page: Failed to resolve 'www.youtube.com' ([Errno 11001] getaddrinfo failed) (caused by TransportError(\"Failed to resolve 'www.youtube.com' ([Errno 11001] getaddrinfo failed)\"))",
+        "ERROR: Unable to download webpage: <urlopen error [Errno -3] Temporary failure in name resolution> (caused by URLError(gaierror(-3, 'Temporary failure in name resolution')))",
+        "ERROR: Unable to download webpage: ('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))",
+        "ERROR: Unable to download webpage: <urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>",
+        "ERROR: Unable to download webpage: <urlopen error [WinError 10060] A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond>",
+        "ERROR: Unable to download webpage: Remote end closed connection without response",
+        "ERROR: [Errno 111] Connection refused",
+        "ERROR: <urlopen error [WinError 10051] A socket operation was attempted to an unreachable network>",
+        "ERROR: Unable to download video data: IncompleteRead(524288 bytes read, 1048576 more expected)",
+    ] {
+        let error = map_stderr_to_job_error(stderr, "youtube", "C:");
+        assert_eq!(error.code, "network_transient", "{stderr}");
+        assert!(error.transient, "{stderr}");
+    }
+}
+
+#[test]
+fn an_unknown_failure_quotes_its_error_line_not_the_trace_after_it() {
+    let stderr = "[generic] Extracting URL: https://example.org/v\nERROR: [generic] Something odd happened here\nTraceback (most recent call last):\n  File \"yt_dlp/YoutubeDL.py\", line 1622, in wrapper\n";
+    let error = map_stderr_to_job_error(stderr, "generic", "C:");
+    assert_eq!(error.code, "unknown");
+    assert!(
+        error
+            .message_pt
+            .ends_with("[generic] Something odd happened here"),
+        "{}",
+        error.message_pt
+    );
+    // Without an ERROR line, the last line that says anything is quoted.
+    let plain = map_stderr_to_job_error("first\nConversion failed!\n\n", "generic", "C:");
+    assert!(plain.message_pt.ends_with("Conversion failed!"));
+}
+
+#[test]
+fn hls_progress_lines_do_not_make_every_error_a_network_one() {
+    let stderr = "[hlsnative] Total fragments: 120\n[download] Destination: x.mp4\nERROR: Requested format is not available. Use --list-formats";
+    assert_ne!(
+        map_stderr_to_job_error(stderr, "youtube", "C:").code,
+        "network_transient"
+    );
+    for real in [
+        "ERROR: fragment 3 not found, unable to continue",
+        "[download] Got error: HTTP Error 500. Retrying fragment 12 (2/10)...",
+        "ERROR: Giving up after 10 fragment retries",
+    ] {
+        assert_eq!(
+            map_stderr_to_job_error(real, "youtube", "C:").code,
+            "network_transient",
+            "{real}"
+        );
     }
 }

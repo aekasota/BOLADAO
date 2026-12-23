@@ -1,0 +1,226 @@
+.backup-diff > .ui-disclosure-body > div {display:grid; gap:4px; padding:9px 0; border-bottom:1px solid var(--line)}
+.backup-diff > .ui-disclosure-summary {font-size:var(--fs-body); font-weight:var(--fw-action)}
+.backup-diff small {display:block;overflow-wrap:anywhere}
+/* The command center (Ctrl+K) and its views. Radius, focus ring, plain buttons and fields come
+   from .st-modal (studio.css), shared with the Workshop; here only the palette's own parts:
+   header rhythm, the 36 px search field and the 34 px rows. */
+.st-modal.tools {
+  width: min(540px, 92vw);
+  max-height: min(82vh, 600px);
+}
+.st-modal.tools > header {
+  min-height: 56px;
+  padding: 0 16px;
+}
+.st-modal.tools > header h2 {
+  gap: 10px;
+}
+/* Back and close use the Workshop's .st-icon (28 px, studio.css), so both dialogs match. */
+/* Ghost icons align by their glyph with the 16 px content edge. */
+.st-modal.tools > header h2 .st-icon {
+  margin-left: -6px;
+}
+.st-modal.tools > header > .st-icon {
+  margin-right: -6px;
+}
+.st-modal.tools > input.tool-search[role="combobox"] {
+  flex-shrink: 0;
+  height: var(--field-h);
+  margin: 12px 16px 4px;
+  padding: 0 12px;
+  border-radius: var(--field-r);
+  font-size: var(--fs-body);
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+.tools-list[role="listbox"] {
+  gap: 2px;
+  padding: 4px 16px 12px;
+}
+/* A pending "What's new" in the command list: the same mark as the chip's. */
+.tool-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 2px;
+}
+.tools-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tools-row > b {
+  font-size: var(--fs-body);
+  line-height: var(--lh-strong);
+  font-weight: var(--fw-strong);
+}
+.tools-list,
+.tools-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tools-list {
+  overflow: auto;
+  padding: 12px 16px;
+  gap: 5px;
+}
+.tools-row {
+  padding: 10px 0;
+}
+.tools-row + .tools-row {
+  border-top: 1px solid var(--line);
+}
+.tools p,
+.tools-row p {
+  margin: 0 0 6px;
+  color: var(--text-2);
+  line-height: 1.55;
+  font-size: var(--fs-body);
+}
+.tools .tool-option {
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  min-height: var(--menu-row-h);
+  border: 1px solid transparent;
+  padding: 0 10px;
+  border-radius: var(--menu-row-r);
+  color: var(--text);
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.tools .tool-option svg {
+  flex: none;
+  color: var(--text-2);
+}
+.tools .tool-option span {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--fw-action);
+  line-height: var(--lh-strong);
+}
+.tools .tool-option kbd {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  letter-spacing: 0.01em;
+}
+.tools .tool-option:hover {
+  background: var(--surface-2);
+}
+/* The keyboard row: the same tint plus a frame, so it stays findable under the pointer. */
+.tools #tool-active {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+.tools #tool-active svg {
+  color: var(--accent-text);
+}
+.tools #tool-active kbd {
+  color: var(--text-2);
+}
+.tools-list input:not([role="spinbutton"]) {
+  width: 100%;
+}
+.tools-row .st-action {
+  white-space: normal;
+  text-align: left;
+  height: auto;
+}
+
+.shortcut-settings .ui-disclosure-body > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block: 5px;
+}
+.shortcut-settings .ui-disclosure-body > label > input[data-bind] {
+  width: 164px;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  text-align: center;
+}
+.shortcut-settings > .ui-disclosure-summary {
+  font-weight: var(--fw-action);
+}
+.shortcut-settings [role="status"] {
+  color: var(--accent-text);
+  font-size: var(--fs-sm);
+}
+
+.weekdays {display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}
+.weekdays button {font:inherit;font-size:var(--fs-sm);min-width:38px;height:30px;flex:1;border-radius:8px}
+.weekdays button[aria-pressed=true] {background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+.diagnostic-steps {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(165px,1fr));
+  margin:8px 0 12px;gap:6px 10px;
+  font-size:var(--fs-sm);color:var(--text-2);
+}
+
+/* "Agendar" and "Nomes em lote" line up with the other Disclosures of the same column, with the
+   same type. Cards that carry them keep their own inset. */
+.schedule-inline {font-size:var(--fs-md);color:var(--text);padding:0;border-radius:var(--control-r);min-width:0}
+.schedule-inline > .ui-disclosure-summary{font-weight:var(--fw-strong);color:var(--text)}
+.op-panel.schedule-inline {padding:10px 14px}
+.schedule-inline > .ui-disclosure-body .st-line{margin-top:8px;flex-wrap:wrap}
+/* Baixar: "Agendar" opens into the same sub-panel as Extras and Oficina (dl-subpanel). Inside the
+   batch card it stays flat, so a card never sits in a card. */
+.schedule-inline > .ui-disclosure-body .st-line.dl-subpanel{margin-top:6px}
+.batch-options .schedule-inline .dl-subpanel{padding:0;border:0;background:none}
+.schedule-inline input:not([role="spinbutton"]){height:32px;background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-family:var(--font-mono)}
+
+.download-batch {padding:18px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.batch-header,.batch-actions {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.batch-header {justify-content:space-between}
+.batch-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr));gap:12px;align-items:start;border-top:1px solid var(--line);padding-top:12px}
+.batch-options .schedule-inline {padding:10px 12px;background:var(--surface-2);border:1px solid var(--line);font-weight:var(--fw-medium)}
+.batch-options .schedule-inline input {background:var(--bg)}
+.schedule-clock .st-line>.bd-calendar-toggle {flex:0 1 232px;min-width:min(100%,222px)}
+.schedule-clock small {flex-basis:100%}
+.schedule-inline small {font-size:var(--fs-xs);line-height:1.5;color:var(--text-2)}
+.schedule-inline .batch-name {margin-top:6px;min-height:34px}
+.batch-name small:first-child {min-width:3ch;font-variant-numeric:tabular-nums}
+.batch-name input::placeholder {color:var(--text-2)}
+.batch-name .sanitized-name {flex:1 0 100%;overflow-wrap:anywhere}
+
+/* Novidades da 2.0.0: title and sentence on the left, the action on the right. */
+.news-list {
+  gap: 12px;
+}
+.news-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+.news-item b {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-strong);
+}
+.news-item p {
+  margin: 2px 0 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+.tools-row .ui-disclosure-body:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 6px;
+}

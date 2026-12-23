@@ -29,6 +29,29 @@ impl Default for ThemeId {
     }
 }
 
+impl ThemeId {
+    /// The theme's `--bg`, painted by the window before the interface loads.
+    pub fn background(self) -> [u8; 3] {
+        match self {
+            Self::Sangue => [0x0E, 0x0E, 0x10],
+            Self::Papel => [0xF2, 0xEE, 0xE6],
+            Self::Acido => [0x0D, 0x0E, 0x0B],
+            Self::Cobalto => [0x0B, 0x0D, 0x16],
+            Self::Breu => [0x00, 0x00, 0x00],
+        }
+    }
+}
+
+/// The theme saved in settings.json, read without creating a profile (installer windows).
+pub fn saved_theme() -> Option<ThemeId> {
+    #[derive(Deserialize)]
+    struct Theme {
+        theme: ThemeId,
+    }
+    let raw = fs::read(settings_path()).ok()?;
+    serde_json::from_slice::<Theme>(&raw).ok().map(|t| t.theme)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SpeedUnit {
@@ -45,6 +68,18 @@ impl Default for SpeedUnit {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
+    pub upload_file_mib: Option<u32>,
+    pub upload_batch_mib: Option<u32>,
+    pub upload_reserve_mib: Option<u32>,
+    pub receive_folder: Option<std::path::PathBuf>,
+    pub upload_session_gib: Option<u32>,
+    /// Downloads asked from a phone wait for the PC's approval. Off by default (also for a
+    /// file from before 2.0.0): they go straight into the queue, so the phone works away
+    /// from the computer. Like the other phone settings, it stays on this computer: the
+    /// portable copy neither carries nor changes it.
+    pub phone_downloads_review: bool,
+    pub cache_limit_mb: Option<u32>,
+    pub agenda: crate::agenda::Agenda,
     // Folders & Organization
     pub music_root: PathBuf,
     pub video_root: PathBuf,
@@ -96,6 +131,13 @@ pub struct AppSettings {
     pub shader_outside_intensity: f32,
     pub shader_stripe_density: f32,
     pub reduce_motion: bool,
+    /// Frames per second of the animated background: `None` draws on every refresh of the
+    /// display; 60 and 30 are caps. Any other value, or a file from before 2.0.0, is `None`.
+    #[serde(default, deserialize_with = "background_fps")]
+    pub background_fps: Option<u32>,
+    /// Christmas theme, on by default. The interface ignores it once the season ends.
+    #[serde(default = "default_true")]
+    pub christmas_theme: bool,
 
     // Components & Advanced
     pub ytdlp_channel: String, // "stable" | "nightly"
@@ -113,12 +155,21 @@ impl Default for AppSettings {
         host_conc.insert("tiktok".to_string(), 1);
 
         Self {
+            cache_limit_mb: None,
+            receive_folder: None,
+            upload_session_gib: None,
+            phone_downloads_review: false,
+            upload_file_mib: None,
+            upload_batch_mib: None,
+            upload_reserve_mib: None,
+            agenda: Default::default(),
             music_root: default_music_root(),
             video_root: default_video_root(),
             audio_template: "{artista}\\{album}\\{faixa}".to_string(),
             video_template: "{plataforma}\\{canal}\\{titulo} [{id}]".to_string(),
             playlist_audio_template: "{artista}\\{playlist}\\{nn} - {faixa}".to_string(),
-            playlist_video_template: "{plataforma}\\{canal}\\{playlist}\\{nn} - {titulo}".to_string(),
+            playlist_video_template: "{plataforma}\\{canal}\\{playlist}\\{nn} - {titulo}"
+                .to_string(),
             platform_rules: vec![PlatformPathRule {
                 platform: "instagram".to_string(),
                 enabled: false,
@@ -165,6 +216,8 @@ impl Default for AppSettings {
             shader_outside_intensity: 1.0,
             shader_stripe_density: 1.0,
             reduce_motion: false,
+            background_fps: None,
+            christmas_theme: true,
 
             ytdlp_channel: "stable".to_string(),
             last_ytdlp_check: None,
@@ -182,20 +235,52 @@ fn default_shader_intensity() -> f32 {
     1.0
 }
 
-pub fn load_or_init_settings() -> AppSettings {
-    let path = settings_path();
-    if path.is_file() {
-        if let Ok(raw) = fs::read_to_string(&path) {
-            if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(&raw) {
-                parsed.global_concurrency = parsed.global_concurrency.clamp(1, 6);
-                return parsed;
-            }
-        }
-    }
+fn default_true() -> bool {
+    true
+}
 
+/// Reads any JSON value, so an odd one (text, 144, -1) never makes the whole file invalid: only
+/// 60 and 30 are caps, everything else follows the display.
+fn background_fps<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(value
+        .as_f64()
+        .and_then(|fps| [60, 30].into_iter().find(|&cap| f64::from(cap) == fps)))
+}
+
+static WRITE_BLOCKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn read_or_preserve(path: &Path) -> std::io::Result<Option<AppSettings>> {
+    use std::io::Write;
+    let raw = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    if let Ok(mut parsed) = serde_json::from_slice::<AppSettings>(&raw) {
+        parsed.global_concurrency = parsed.global_concurrency.clamp(1, 6);
+        return Ok(Some(parsed));
+    }
+    let backup = path.with_extension(format!("invalid-{}.bak", uuid::Uuid::new_v4()));
+    let mut file = fs::File::create_new(backup)?;
+    file.write_all(&raw)?;
+    file.sync_all()?;
+    Ok(None)
+}
+
+pub fn load_or_init_settings() -> AppSettings {
+    match read_or_preserve(&settings_path()) {
+        Ok(Some(parsed)) => return parsed,
+        // The installer creates the profile before the app first runs.
+        Ok(None) => crate::ipc::startup::mark_fresh_profile(&app_config_dir()),
+        Err(_) => WRITE_BLOCKED.store(true, std::sync::atomic::Ordering::Release),
+    }
     let mut fresh = AppSettings::default();
     localize_default_templates(&mut fresh, crate::i18n::current());
-    if let Some((legacy_music, _src_cfg)) = detect_legacy_yt2_music_folder() {
+    if cfg!(feature = "local-preview") {
+        fresh.music_root = crate::paths::app_local_dir().join("Music");
+        fresh.video_root = crate::paths::app_local_dir().join("Videos");
+    } else if let Some((legacy_music, _src_cfg)) = detect_legacy_yt2_music_folder() {
         fresh.music_root = legacy_music.clone();
         fresh.migrated_from_yt2 = Some(legacy_music);
     }
@@ -229,25 +314,52 @@ fn localize_default_templates(cfg: &mut AppSettings, lang: crate::i18n::Lang) {
 }
 
 pub fn save_settings_to_disk(settings: &AppSettings) -> Result<(), String> {
+    if WRITE_BLOCKED.load(std::sync::atomic::Ordering::Acquire) {
+        return Err(tr!(
+            "Não foi possível preservar settings.json. Verifique as permissões e reinicie.",
+            "Couldn't preserve settings.json. Check permissions and restart.",
+            "No se pudo conservar settings.json. Revisa los permisos y reinicia."
+        ));
+    }
     write_settings_file(&settings_path(), settings)
 }
 
 /// Writes next to the target and renames over it. `fs::rename` replaces the old file in one step,
 /// so if the app dies midway the previous settings stay in place.
 fn write_settings_file(path: &Path, settings: &AppSettings) -> Result<(), String> {
-    let tmp = path.with_extension("json.tmp");
-    let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
-    fs::write(&tmp, json).map_err(|e| {
-        tr!("Erro salvando settings.json: {e}", "Error saving settings.json: {e}", "Error al guardar settings.json: {e}")
-    })?;
-    fs::rename(&tmp, path).map_err(|e| {
-        tr!("Erro confirmando settings.json: {e}", "Error confirming settings.json: {e}", "Error al confirmar settings.json: {e}")
+    use std::io::Write;
+    let tmp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    let json = serde_json::to_vec_pretty(settings).map_err(|e| e.to_string())?;
+    let mut file = fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
+    let result = file.write_all(&json).and_then(|_| file.sync_all());
+    drop(file);
+    result.and_then(|_| fs::rename(&tmp, path)).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        tr!(
+            "Erro ao salvar o settings.json: {e}",
+            "Error saving settings.json: {e}",
+            "Error al guardar settings.json: {e}"
+        )
     })
 }
 
 #[cfg(test)]
 mod save_tests {
     use super::*;
+
+    #[test]
+    fn preserves_invalid_bytes_before_reset() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        fs::write(&path, [255, 0, 2]).unwrap();
+        assert!(read_or_preserve(&path).unwrap().is_none());
+        write_settings_file(&path, &AppSettings::default()).unwrap();
+        assert!(fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .any(|e| fs::read(e.path()).unwrap() == [255, 0, 2]));
+        assert!(read_or_preserve(dir.path()).is_err());
+    }
 
     #[test]
     fn saving_replaces_the_previous_file_and_leaves_no_temporary() {
@@ -271,6 +383,149 @@ mod save_tests {
         json["global_concurrency"] = 4.into();
         let loaded: AppSettings = serde_json::from_value(json).unwrap();
         assert_eq!(loaded.global_concurrency, 4);
+    }
+
+    #[test]
+    fn the_window_opens_in_the_saved_theme_colour() {
+        // Same values as `--bg` in src/theme/tokens.css (and the WCAG table below).
+        for (theme, hex) in [
+            (ThemeId::Sangue, "0E0E10"),
+            (ThemeId::Papel, "F2EEE6"),
+            (ThemeId::Acido, "0D0E0B"),
+            (ThemeId::Cobalto, "0B0D16"),
+            (ThemeId::Breu, "000000"),
+        ] {
+            let [r, g, b] = theme.background();
+            assert_eq!(format!("{r:02X}{g:02X}{b:02X}"), hex, "{theme:?}");
+        }
+    }
+
+    /// settings.json as 1.3.0 wrote it: every field of that version, none of the newer ones.
+    const SETTINGS_1_3_0: &str = r#"{
+  "music_root": "C:\\Users\\Ana\\Music\\Boladão",
+  "video_root": "C:\\Users\\Ana\\Videos\\Boladão",
+  "audio_template": "{artista}\\{album}\\{faixa}",
+  "video_template": "{plataforma}\\{canal}\\{titulo} [{id}]",
+  "playlist_audio_template": "{artista}\\{playlist}\\{nn} - {faixa}",
+  "playlist_video_template": "{plataforma}\\{canal}\\{playlist}\\{nn} - {titulo}",
+  "platform_rules": [
+    {"platform": "instagram", "enabled": false, "custom_root": null, "template": "Instagram\\{canal}\\{titulo} [{id}]"}
+  ],
+  "recent_folders": [],
+  "favorite_folders": [],
+  "collision_policy": "keep_both",
+  "migrated_from_yt2": null,
+  "migration_banner_dismissed": false,
+  "global_concurrency": 4,
+  "host_concurrency": {"instagram": 1, "tiktok": 1, "youtube": 2, "youtube_music": 2},
+  "bandwidth_profile": "unlimited",
+  "custom_limit_bps": 5242880,
+  "light_limit_bps": 2097152,
+  "peak_7d_bps": 0,
+  "daily_peaks": {},
+  "speed_unit": "bytes_per_sec",
+  "tray_notice_shown": true,
+  "game_mode_auto": true,
+  "game_mode_override": "auto",
+  "game_exe_list": ["cs2.exe"],
+  "game_bandwidth_profile": "light",
+  "game_custom_limit_bps": 2097152,
+  "game_concurrency": 1,
+  "game_pause_workshop": false,
+  "accounts": {},
+  "custom_presets": [],
+  "last_spec_by_platform": {},
+  "theme": "cobalto",
+  "language": "auto",
+  "shader_intensity": 0.8,
+  "shader_outside_intensity": 1.0,
+  "shader_stripe_density": 1.2,
+  "reduce_motion": false,
+  "ytdlp_channel": "stable",
+  "last_ytdlp_check": null,
+  "global_extra_ytdlp_args": [],
+  "log_level": "info"
+}"#;
+
+    #[test]
+    fn settings_from_1_3_0_draw_the_background_at_the_display_rate() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        fs::write(&path, SETTINGS_1_3_0).unwrap();
+        let loaded = read_or_preserve(&path)
+            .unwrap()
+            .expect("1.3.0 settings load");
+        assert_eq!(loaded.background_fps, None);
+        // The rest of the file is kept, not replaced by the defaults.
+        assert_eq!(loaded.theme, ThemeId::Cobalto);
+        assert_eq!(loaded.global_concurrency, 4);
+        assert_eq!(loaded.shader_stripe_density, 1.2);
+        assert_eq!(
+            fs::read_dir(dir.path()).unwrap().count(),
+            1,
+            "no backup made"
+        );
+    }
+
+    #[test]
+    fn phone_downloads_go_straight_in_unless_the_pc_reviews_them() {
+        assert!(!AppSettings::default().phone_downloads_review);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        fs::write(&path, SETTINGS_1_3_0).unwrap();
+        let loaded = read_or_preserve(&path)
+            .unwrap()
+            .expect("1.3.0 settings load");
+        assert!(!loaded.phone_downloads_review, "1.3.0 had no review switch");
+        // Saved as a key, never left out: save_settings only takes keys it finds.
+        let mut cfg = AppSettings::default();
+        let saved = serde_json::to_value(&cfg).unwrap();
+        assert_eq!(saved["phone_downloads_review"], false);
+        cfg.phone_downloads_review = true;
+        let back: AppSettings =
+            serde_json::from_value(serde_json::to_value(&cfg).unwrap()).unwrap();
+        assert!(back.phone_downloads_review);
+    }
+
+    #[test]
+    fn background_frame_rate_is_the_display_60_or_30() {
+        let fps = |raw: &str| {
+            let json = format!("{{\"theme\":\"breu\",\"background_fps\":{raw}}}");
+            let cfg: AppSettings = serde_json::from_str(&json).expect(&json);
+            // An odd value never costs the rest of the file.
+            assert_eq!(cfg.theme, ThemeId::Breu, "{raw}");
+            cfg.background_fps
+        };
+        assert_eq!(fps("60"), Some(60));
+        assert_eq!(fps("30"), Some(30));
+        assert_eq!(fps("60.0"), Some(60));
+        for odd in [
+            "null", "144", "120", "45", "15", "0", "-30", "60.5", "\"60\"", "true", "[60]", "{}",
+        ] {
+            assert_eq!(fps(odd), None, "{odd}");
+        }
+        assert_eq!(AppSettings::default().background_fps, None);
+        // Saved as a number or null, never left out: save_settings only takes keys it finds.
+        let mut cfg = AppSettings::default();
+        let saved = serde_json::to_value(&cfg).unwrap();
+        assert_eq!(saved.get("background_fps"), Some(&serde_json::Value::Null));
+        cfg.background_fps = Some(30);
+        let saved = serde_json::to_value(&cfg).unwrap();
+        assert_eq!(saved["background_fps"], 30);
+        let back: AppSettings = serde_json::from_value(saved).unwrap();
+        assert_eq!(back.background_fps, Some(30));
+    }
+
+    #[test]
+    fn christmas_theme_starts_on_and_keeps_the_owner_choice() {
+        assert!(AppSettings::default().christmas_theme);
+        // Settings saved before the field existed turn it on.
+        let mut json = serde_json::to_value(AppSettings::default()).unwrap();
+        json.as_object_mut().unwrap().remove("christmas_theme");
+        let loaded: AppSettings = serde_json::from_value(json).unwrap();
+        assert!(loaded.christmas_theme);
+        let off: AppSettings = serde_json::from_str("{\"christmas_theme\":false}").unwrap();
+        assert!(!off.christmas_theme);
     }
 }
 
@@ -314,7 +569,7 @@ mod wcag_tests {
         warn: &'static str,
     }
 
-    /// Verifies Section 13.2 & Section 18.1: ALL text/background pairs across ALL 5 themes
+    /// Verifies that ALL text/background pairs across ALL 5 themes
     /// (`Sangue`, `Papel`, `Ácido`, `Cobalto`, `Breu`) achieve WCAG AA contrast >= 4.5:1.
     /// This table mirrors `src/theme/tokens.css` by hand: update both when a theme changes.
     #[test]

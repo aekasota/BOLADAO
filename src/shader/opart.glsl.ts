@@ -14,6 +14,7 @@ export const FRAGMENT_SHADER_GLSL = `#version 300 es
 precision highp float;
 
 uniform vec2  uRes;        // canvas px
+uniform float uMobileZoom; // extra field of view for portrait screens (desktop defaults to zero)
 uniform float uTime;       // seconds
 uniform float uPhase;      // integrated flow phase (linked to network MB/s)
 uniform vec2  uMouse;      // normalized p-space
@@ -74,6 +75,8 @@ float boxSignedInside(vec2 px, vec4 rect) {
 
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / max(uRes.y, 1.0);
+
+  p *= 1.0 + uMobileZoom;
 
   // 1. Cursor lens + swirl + velocity drag with Gaussian falloff
   vec2 d = p - uMouse;

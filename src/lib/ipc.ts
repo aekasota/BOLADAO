@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
+import { copyFrom } from "./clipboard";
 
 export type MediaMode = "audio" | "video";
 export type SourceKind =
@@ -81,6 +82,8 @@ export interface ChapterInfo {
 }
 
 export interface PlaylistEntryPreview {
+  is_premiere?:boolean;
+  published?:string|null;
   index: number;
   id: string;
   url: string;
@@ -127,12 +130,14 @@ export interface WorkshopSpec {
   speed_factor: number | null;
   pitch_semitones: number | null;
   channels: number | null;
+  mute?: boolean;
   video_reencode: {
     codec: string;
     quality: ReencodeQuality;
     prefer_gpu: boolean;
   } | null;
   target_size_mb: number | null;
+  target_bytes?:number|null;
   scale_height: number | null;
   target_fps: number | null;
   make_gif: { fps: number; width: number } | null;
@@ -142,6 +147,7 @@ export interface WorkshopSpec {
 }
 
 export interface DownloadSpec {
+  edits?:import("../features/studio/metadataModel").Edit & {join_cuts?:[number,number][]};
   mode: MediaMode;
   audio_format: AudioFormat;
   mp3_quality: Mp3Quality;
@@ -223,7 +229,75 @@ export interface Progress {
   eta_s: number | null;
 }
 
+export interface Delivery { device: string; temporary: boolean; remote?: boolean }
+export type PhoneReview = {id:string;slots?:string[];duplicates?:number[];outputs?:import("../ui/OutputSummary").OutputInfo[];follow?:{include:string;minimum:number;shorts:boolean}; title:string; format:string; platform:string; destination:string;at?:number;priority:boolean;unknown:boolean;count:number};
+/** One connected phone (C9): everything the PC knows about its live session. */
+export interface PhoneSession {
+  /** Session id: what `Delivery.device`, `exchange_action` and `mobile_action` take. */
+  device: string;
+  name: string;
+  /** Pairing time, in ms: `phones` comes oldest first. */
+  since: number;
+  away: boolean;
+  count: number;
+  /** `device_id` of this phone's conversation, once identified. */
+  phone: string | null;
+  reviews: PhoneReview[];
+  linkReview: {id:string;host:string} | null;
+  exchange: import("../mobile/Exchange").ExchangeData;
+}
+export interface MobileStatus {
+  url?: string;
+  /** Most phones connected at once (4). */
+  limit?: number;
+  /** Connected phones, oldest first. */
+  phones?: PhoneSession[];
+  /** Present only while there is room for one more phone. While pairing is locked after wrong codes, `pin` and `matrix` are null and `locked` is true. */
+  invite?: { pin: string | null; matrix: string[] | null; locked?: boolean };
+  /** Transfers to phones; `device` is the session that receives it. */
+  active?: { id:string; device:string; sent:number; total:number; speed:number }[];
+}
+/** One conversation per phone, kept only on the PC. Times are in milliseconds. */
+export interface ConversationSummary { device_id: string; name: string; last_at: number; preview: string; unread: number; online: boolean }
+export interface PhoneEvent {
+  id: string;
+  device: string;
+  at: number;
+  direction: "in" | "out";
+  kind: "file" | "text" | "download" | "link";
+  title: string;
+  size: number | null;
+  path: string | null;
+  /** The request state as the server names it: pending, queued, received, failed… */
+  state: string;
+  ref: string | null;
+}
+export interface ConversationPage { events: PhoneEvent[]; next: string | null }
+export type PhoneInvite = NonNullable<MobileStatus["invite"]>;
+/** The file being sent (`ref` of a `file` out) for each transfer to the phone. */
+export type PhoneTransfer = { id: string; file?: string; sent: number; total: number; speed: number };
+export const phoneApi = {
+  conversations: (): Promise<ConversationSummary[]> =>
+    isTauriRuntime() ? invoke("phone_conversations") : Promise.resolve([]),
+  conversation: (deviceId: string, cursor?: string | null): Promise<ConversationPage> =>
+    isTauriRuntime()
+      ? invoke("phone_conversation", { deviceId, cursor: cursor ?? null })
+      : Promise.resolve({ events: [], next: null }),
+  rename: (deviceId: string, name: string): Promise<void> => invoke("rename_phone", { deviceId, name }),
+  forget: (deviceId: string): Promise<void> => invoke("forget_phone", { deviceId }),
+  markRead: (deviceId: string): Promise<void> =>
+    isTauriRuntime() ? invoke("mark_phone_read", { deviceId }) : Promise.resolve(),
+  /** "ok", "read_only" (this session's conversations won't be saved) or "unavailable". */
+  historyState: (): Promise<string> => (isTauriRuntime() ? invoke("phone_history_state") : Promise.resolve("ok")),
+};
 export interface Job {
+  sequence?: number;
+  remote_origin?:string|null;
+  collection_url?:string|null;
+  not_before?:number;
+  /** A Workshop job: its studio::Plan, with the source files in `parts`. */
+  local?:{format:string; parts?:{asset:{path:string}}[]};
+  delivery?: Delivery | null;
   id: string;
   url: string;
   dedup_key: string;
@@ -253,6 +327,8 @@ export interface Job {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  /** 6.7: files a failed Workshop step kept; the owner keeps or discards them. */
+  retained?: string[];
   log_tail: string[];
   equivalent_cmd: string;
 }
@@ -276,6 +352,7 @@ export interface MediaProbeDetails {
 }
 
 export interface LibraryEntry {
+  file_issue?:string;
   id: string;
   url: string;
   dedup_key: string;
@@ -314,7 +391,16 @@ export interface PlatformPathRule {
   template: string;
 }
 
+export type BackgroundFps = 60 | 30 | null;
+
 export interface AppSettings {
+  cache_limit_mb?:number|null;
+  upload_file_mib?:number|null; upload_batch_mib?:number|null; upload_reserve_mib?:number|null;
+  receive_folder?: string|null;
+  upload_session_gib?: number|null;
+  /** Downloads asked from the phone wait for approval on the computer. Off (absent): straight to the queue. File transfers always ask. */
+  phone_downloads_review?: boolean;
+  agenda?:{periods?:{start:number;end:number;days:number[];rate:number}[];skip_missed?:boolean;pause_resumable?:boolean;days?:number[];start:number|null;end:number|null;wait:boolean;on_ac:boolean;stay_awake?:boolean;rate:number};
   music_root: string;
   video_root: string;
   audio_template: string;
@@ -351,6 +437,10 @@ export interface AppSettings {
   shader_outside_intensity: number;
   shader_stripe_density: number;
   reduce_motion: boolean;
+  /** Background frames per second: `null` follows the display; 60 and 30 are caps. */
+  background_fps?: BackgroundFps;
+  /** Christmas theme. On by default; ignored after 3 January 2027. */
+  christmas_theme?: boolean;
   ytdlp_channel: string;
   last_ytdlp_check: string | null;
   global_extra_ytdlp_args: string[];
@@ -370,6 +460,8 @@ export interface FfmpegCapabilities {
   has_palettegen: boolean;
   hw_encoders: string[];
   sw_encoders: string[];
+  /** False while the GPU encoder test still runs after start; `hw_encoders` fills in then. */
+  gpu_checked?: boolean;
 }
 
 export interface BinsStatusPayload {
@@ -416,6 +508,8 @@ export type EnqueueOutcome =
   | { status: "already_in_library"; entry: LibraryEntry };
 
 export interface EnqueueRequest {
+  at?:number;
+  delivery?: Delivery;
   url: string;
   title?: string | null;
   channel_or_artist?: string | null;
@@ -427,6 +521,7 @@ export interface EnqueueRequest {
   high_priority: boolean;
   force_duplicate: boolean;
   group_id?: string | null;
+  collection_url?:string;
   group_title?: string | null;
   playlist_index?: number | null;
 }
@@ -509,6 +604,9 @@ export function createDefaultDownloadSpec(
 
 // Typed IPC wrappers with clean standalone fallback when previewing outside Tauri
 export const api = {
+  mobile: (action: string, args: Record<string,unknown> = {}): Promise<MobileStatus> =>
+    isTauriRuntime() ? invoke("mobile_action", {action, ...args}) : Promise.resolve({}),
+  interfaces: (): Promise<string[]> => isTauriRuntime() ? invoke("mobile_action", { action: "interfaces" }) : Promise.resolve([]),
   getBinsStatus: (): Promise<BinsStatusPayload> =>
     isTauriRuntime()
       ? invoke("get_bins_status")
@@ -627,17 +725,21 @@ export const api = {
   enqueue: (req: EnqueueRequest): Promise<EnqueueOutcome> =>
     invoke("enqueue", { req }),
 
-  enqueueBatch: (urls: string[], spec: DownloadSpec, highPriority: boolean): Promise<Job[]> =>
-    invoke("enqueue_batch", { urls, spec, highPriority }),
+  enqueueSelection:(requests:EnqueueRequest[],skipExisting:boolean,reviewed?:number[]):Promise<{added:number;duplicates:number[]}> =>
+    invoke("enqueue_selection",{requests,skipExisting,reviewed}),
+
+  enqueueBatch: (urls: string[], spec: DownloadSpec, highPriority: boolean, delivery?: Delivery,at?:number,names?:string[]): Promise<Job[]> =>
+    invoke("enqueue_batch", { urls, spec, highPriority, delivery,at,names }),
 
   enqueuePlaylist: (
     playlistTitle: string,
     platformUrl: string,
     items: PlaylistEntryPreview[],
     spec: DownloadSpec,
-    highPriority: boolean
+    highPriority: boolean,
+    delivery?: Delivery,at?:number,names?:string[]
   ): Promise<Job[]> =>
-    invoke("enqueue_playlist", { playlistTitle, platformUrl, items, spec, highPriority }),
+    invoke("enqueue_playlist", { playlistTitle, platformUrl, items, spec, highPriority, delivery,at,names }),
 
   getQueue: (): Promise<Job[]> =>
     isTauriRuntime() ? invoke("get_queue") : Promise.resolve([]),
@@ -684,7 +786,7 @@ export const api = {
   getSettings: (): Promise<AppSettings> =>
     isTauriRuntime() ? invoke("get_settings") : Promise.resolve(fallbackSettings()),
 
-  saveSettings: (settings: AppSettings): Promise<void> =>
+  saveSettings: (settings: Partial<AppSettings>): Promise<void> =>
     isTauriRuntime() ? invoke("save_settings", { settings }) : Promise.resolve(),
 
   getPresets: (): Promise<Preset[]> =>
@@ -716,6 +818,7 @@ export const api = {
     mode?: MediaMode | null;
     platform_id?: string | null;
     days_back?: number | null;
+    cursor?:[number,string];
   }): Promise<LibraryEntry[]> =>
     isTauriRuntime() ? invoke("query_library", { query }) : Promise.resolve([]),
 
@@ -724,9 +827,6 @@ export const api = {
 
   generateSpectrogram: (id: string): Promise<LibraryEntry> =>
     invoke("generate_spectrogram", { id }),
-
-  runWorkshop: (entryId: string, spec: DownloadSpec): Promise<LibraryEntry> =>
-    invoke("run_workshop", { entryId, spec }),
 
   getLaunchMode: (): Promise<LaunchMode> =>
     isTauriRuntime() ? invoke("get_launch_mode") : Promise.resolve({ mode: "app" }),
@@ -760,7 +860,30 @@ export const api = {
     invoke("uninstall_boladao", { targetDir, removeUserData }),
 
   closeUninstaller: (): Promise<void> => invoke("close_uninstaller"),
+
+  /** Why this install cannot update itself (read-only folder, disk image), or null. */
+  getUpdateBlocker: (): Promise<string | null> => invoke<string | null>("get_update_blocker"),
+
+  /** Splits and checks extra yt-dlp arguments as the queue would; rejects with the reason. */
+  parseExtraArgs: (text: string): Promise<string[]> => invoke<string[]>("parse_extra_args", { text }),
 };
+
+/**
+ * Copies the equivalent command of a job or a library entry. The text always comes from the backend,
+ * which masks passwords, cookies and private parameters again: a command saved before 2.0 was not
+ * masked, so the saved `equivalent_cmd` is never copied as it is. Rejects when there is none.
+ */
+export async function copyEquivalentCommand(
+  id: string,
+  write?: (text: string) => Promise<void>,
+  read: (id: string) => Promise<string> = api.equivalentCommand,
+): Promise<void> {
+  const command = read(id).then((text) => {
+    if (!text) throw new Error("no equivalent command");
+    return text;
+  });
+  await (write ? command.then(write) : copyFrom(command));
+}
 
 export type LaunchMode =
   | { mode: "app" }
@@ -878,9 +1001,11 @@ export function fallbackSettings(): AppSettings {
     shader_outside_intensity: 1.0,
     shader_stripe_density: 1.0,
     reduce_motion: false,
+    background_fps: null,
     ytdlp_channel: "stable",
     last_ytdlp_check: null,
     global_extra_ytdlp_args: [],
     log_level: "info",
+    phone_downloads_review: false,
   };
 }

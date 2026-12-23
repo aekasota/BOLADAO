@@ -1,0 +1,165 @@
+name: Pacotes Linux
+
+# The one recipe of the Linux packages (AppImage, .deb and .rpm, for x86_64 and ARM64): the CI and
+# the release both call it, so what gets published is what was tested. Each package is installed and
+# opened on clean distributions before anything else happens to it. There is no signing here and no
+# secret reaches these jobs: release.yml signs what this workflow hands over.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build (default, the one that started the workflow)
+        type: string
+        default: ""
+      upload:
+        description: Keep the packages as artifacts, for the release (about 1 GB)
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Keep the packages as artifacts (about 1 GB)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.arch }}
+    # Ubuntu 22.04 sets the oldest glibc the packages run on (2.35). GitHub turns these two images
+    # off on April 17, 2027, with failures on purpose from March 23: by then this job has to move to
+    # a newer runner with `container: ubuntu:22.04`, which keeps the same glibc.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      # One architecture failing must not hide the result of the other.
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            deb: amd64
+            engines: engines-linux
+            distros: debian12 ubuntu22.04 ubuntu24.04 fedora opensuse arch
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+            deb: arm64
+            engines: engines-linux-aarch64
+            # Arch has no official ARM64 image.
+            distros: debian12 ubuntu22.04 ubuntu24.04 fedora opensuse
+    env:
+      TARGET: ${{ matrix.arch }}-unknown-linux-gnu
+      CARGO_PROFILE_RELEASE_LTO: thin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # The GStreamer plugins go inside the AppImage: it carries its own WebKitGTK, which cannot use
+      # the plugins of the system, and without them the first video or sound ends the page.
+      - name: System libraries (WebKitGTK, tray, Secret Service, media)
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y -o Acquire::Retries=3 \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev file patchelf \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-alsa
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # Same keys and paths as ci.yml, so each architecture keeps a single copy. Saved right after
+      # the download: a package that fails its test must not throw the engines away.
+      - name: Restore engines
+        id: engines
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/cache
+            vendor/bin/${{ env.TARGET }}
+          key: ${{ matrix.engines }}-${{ hashFiles(format('vendor/{0}-unknown-linux-gnu.json', matrix.arch), 'scripts/fetch-binaries.py') }}
+
+      - name: Fetch engines (pinned versions, checksums verified)
+        run: python3 scripts/fetch-binaries.py "$TARGET"
+
+      - name: Save engines
+        if: steps.engines.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/cache
+            vendor/bin/${{ env.TARGET }}
+          key: ${{ steps.engines.outputs.cache-primary-key }}
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      # Saved only on main: a cache made on a tag or a pull request serves nobody else and pushes
+      # the useful ones out of the quota.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          shared-key: linux-packages
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build the packages
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          NO_STRIP: true
+        run: npx tauri build --bundles appimage,deb,rpm -- --locked
+
+      # Installed apps and the README depend on these names.
+      - name: Name the packages
+        env:
+          ARCH: ${{ matrix.arch }}
+          DEB: ${{ matrix.deb }}
+        run: |
+          mkdir -p out
+          bundle=src-tauri/target/release/bundle
+          cp "$bundle"/appimage/*.AppImage "out/Boladao-linux-$ARCH.AppImage"
+          cp "$bundle"/deb/*.deb "out/Boladao-linux-$DEB.deb"
+          cp "$bundle"/rpm/*.rpm "out/Boladao-linux-$ARCH.rpm"
+          (cd out && sha256sum -- *)
+
+      - name: Install and open on clean distributions
+        env:
+          DISTROS: ${{ matrix.distros }}
+          OUT_DIR: ${{ runner.temp }}/package-test
+        run: |
+          failed=
+          for distro in $DISTROS; do
+            bash scripts/test-linux-package.sh "$distro" out || failed="$failed $distro"
+          done
+          [ -z "$failed" ] || { echo "::error::Pacotes com falha em:$failed"; exit 1; }
+
+      - name: Keep the screenshots and logs of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-test-${{ matrix.arch }}
+          path: ${{ runner.temp }}/package-test
+          if-no-files-found: ignore
+          retention-days: 5
+          overwrite: true
+
+      # Already compressed inside. Long enough to run only the failed jobs of a release again.
+      - name: Hand over the packages
+        if: inputs.upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true

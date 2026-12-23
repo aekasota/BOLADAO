@@ -48,38 +48,35 @@ export function formatKind(kind: SourceKind): string {
   return getT().kinds[kind];
 }
 
+// Sizes and speeds use base 1000: the "25 MB" of a limit matches the finished file.
+// A no-break space keeps the number and its unit together.
+const NBSP = "\u00a0";
+
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes == null || !Number.isFinite(bytes) || bytes <= 0) return "—";
-  const kb = 1024;
-  const mb = kb * 1024;
-  const gb = mb * 1024;
-  if (bytes >= gb) {
-    return `${formatDecimal(bytes / gb, 2)} GB`;
+  if (bytes >= 1e9) return `${formatDecimal(bytes / 1e9, 2)}${NBSP}GB`;
+  if (bytes >= 1e6) {
+    const val = bytes / 1e6;
+    return `${formatDecimal(val, val >= 100 ? 0 : 1)}${NBSP}MB`;
   }
-  if (bytes >= mb) {
-    const val = bytes / mb;
-    return `${formatDecimal(val, val >= 100 ? 0 : 1)} MB`;
-  }
-  return `${Math.max(1, Math.round(bytes / kb))} KB`;
+  return `${Math.max(1, Math.round(bytes / 1e3))}${NBSP}KB`;
 }
 
 export function formatSpeedPrimary(bps: number, unit: SpeedUnit = "bytes_per_sec"): string {
-  if (!bps || bps < 512) {
-    return `${formatDecimal(0, 1)} ${unit === "bits_per_sec" ? "Mbps" : "MB/s"}`;
+  if (!bps || bps < 500) {
+    return `${formatDecimal(0, 1)}${NBSP}${unit === "bits_per_sec" ? "Mbps" : "MB/s"}`;
   }
   if (unit === "bits_per_sec") {
-    const mbps = (bps * 8) / 1_000_000;
-    if (mbps < 1) return `${Math.round((bps * 8) / 1000)} Kbps`;
-    return `${formatDecimal(mbps, 1)} Mbps`;
+    const mbps = (bps * 8) / 1e6;
+    if (mbps < 1) return `${Math.round((bps * 8) / 1000)}${NBSP}Kbps`;
+    return `${formatDecimal(mbps, 1)}${NBSP}Mbps`;
   }
-  const mbs = bps / (1024 * 1024);
-  if (mbs < 0.95) {
-    return `${Math.round(bps / 1024)} KB/s`;
-  }
-  return `${formatDecimal(mbs, 1)} MB/s`;
+  const mbs = bps / 1e6;
+  if (mbs < 0.95) return `${Math.round(bps / 1000)}${NBSP}KB/s`;
+  return `${formatDecimal(mbs, 1)}${NBSP}MB/s`;
 }
 
-/** Formats bandwidth in BOTH ISP units (Mbps) and OS units (MB/s), e.g. "5,0 MB/s · 42 Mbps" (Section 11.3). */
+/** Formats bandwidth in BOTH ISP units (Mbps) and OS units (MB/s), e.g. "5,0 MB/s · 42 Mbps". */
 export function formatDualBandwidth(bps: number, primary: SpeedUnit = "bytes_per_sec"): string {
   const bytesPart = formatSpeedPrimary(bps, "bytes_per_sec");
   const bitsPart = formatSpeedPrimary(bps, "bits_per_sec");
@@ -110,7 +107,7 @@ export function formatEta(seconds: number | null | undefined): string {
   return `${h}h ${String(rm).padStart(2, "0")}m`;
 }
 
-// Logarithmic bandwidth slider conversion: [0..100] <-> [256 KB/s .. 100 MB/s] (Section 11.3)
+// Logarithmic bandwidth slider conversion: [0..100] <-> [256 KB/s .. 100 MB/s]
 const MIN_LIMIT_BPS = 256 * 1024;
 const MAX_LIMIT_BPS = 100 * 1024 * 1024;
 
@@ -123,4 +120,14 @@ export function bpsToLogSlider(bps: number): number {
 export function logSliderToBps(sliderVal: number): number {
   const t = Math.max(0, Math.min(100, sliderVal)) / 100;
   return Math.round(MIN_LIMIT_BPS * Math.pow(MAX_LIMIT_BPS / MIN_LIMIT_BPS, t));
+}
+
+/**
+ * Extra yt-dlp arguments as text that `parse_extra_args` reads back unchanged: a token with
+ * spaces, quotes or backslashes goes between double quotes, with \" and \\ escaped.
+ */
+export function quoteArgs(args: string[]): string {
+  return args
+    .map((a) => (a === "" || /[\s"'\\]/.test(a) ? '"' + a.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"' : a))
+    .join(" ");
 }

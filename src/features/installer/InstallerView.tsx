@@ -22,6 +22,9 @@ import {
   Toggle,
 } from "../../ui/Primitives";
 import { useT } from "../../i18n";
+// The installer is Windows-only: the engines it carries are the ones in the Windows manifest,
+// the same file build.rs embeds, so the versions shown are never stale.
+import { deno, ffmpeg, ytdlp } from "../../../vendor/manifest.json";
 
 interface Props {
   launchMode: Extract<LaunchMode, { mode: "installer" } | { mode: "uninstaller" }>;
@@ -47,12 +50,10 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
   const [removeUserData, setRemoveUserData] = useState(false);
 
   useEffect(() => {
-    if (!isUninstaller) {
-      api.getInstallerDefaults().then((info) => {
-        setDefaults(info);
-        setInstallDir(info.default_install_dir);
-      });
-    }
+    api.getInstallerDefaults().then((info) => {
+      setDefaults(info);
+      setInstallDir(info.default_install_dir);
+    });
 
     let unlisteners: (() => void)[] = [];
     (async () => {
@@ -167,7 +168,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
       }}
     >
       {/* Live Fullscreen WebGL2 Op-Art Background */}
-      <OpArtCanvas />
+      <OpArtCanvas own />
 
       {/* Top Architectural Notch Header matching the main app */}
       <header className="notch-header-shell" data-tauri-drag-region>
@@ -175,11 +176,11 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
 
         <div className="brand-corner-pill" data-tauri-drag-region>
           <div className="brand-pill-bg-mask" />
-          <div className="brand-hole-badge" title="Boladão" />
+          <div className="brand-hole-badge" aria-hidden="true" />
           <span
             className="font-display"
             data-tauri-drag-region
-            style={{ fontSize: 13.5, letterSpacing: "0.03em", pointerEvents: "none" }}
+            style={{ fontSize: "var(--fs-base)", letterSpacing: "0.03em", pointerEvents: "none" }}
           >
             BOLADÃO
           </span>
@@ -207,7 +208,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
               color: "var(--on-accent)",
               cursor: "default",
               padding: "0 16px",
-              fontSize: 11.5,
+              fontSize: "var(--fs-xs)",
               letterSpacing: "0.03em",
             }}
           >
@@ -282,16 +283,16 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
               {phase === "ready" && (
                 <>
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    <h1 className="font-display" style={{ margin: 0, fontSize: 21 }}>
+                    <h1 className="font-display" style={{ margin: 0, fontSize: "var(--fs-2xl)" }}>
                       {defaults?.already_installed
                         ? t.installer.titleUpdate
                         : t.installer.titleInstall}
                     </h1>
-                    <div style={{ fontSize: 13, color: "var(--text-2)" }}>
+                    <div style={{ fontSize: "var(--fs-md)", color: "var(--text-2)" }}>
                       {t.installer.bundleBefore}{" "}
                       <strong style={{ color: "var(--text)" }}>yt-dlp</strong>,{" "}
                       <strong style={{ color: "var(--text)" }}>Deno</strong>,{" "}
-                      <strong style={{ color: "var(--text)" }}>FFmpeg 9.0.2</strong> {t.installer.and}{" "}
+                      <strong style={{ color: "var(--text)" }}>FFmpeg {ffmpeg.version}</strong> {t.installer.and}{" "}
                       {t.installer.bundleAfter}
                     </div>
                   </div>
@@ -299,12 +300,12 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                     <span
                       className="font-display"
-                      style={{ fontSize: 11.5, color: "var(--text-2)", letterSpacing: "0.02em" }}
+                      style={{ fontSize: "var(--fs-xs)", color: "var(--text-2)", letterSpacing: "0.02em" }}
                     >
                       {t.installer.installFolder}
                     </span>
                     <PathPreview path={installDir} onClick={pickInstallFolder} />
-                    <span className="font-mono-num" style={{ fontSize: 11, color: "var(--text-3)" }}>
+                    <span className="font-mono-num" style={{ fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
                       {t.installer.mediaFolders}
                     </span>
                   </div>
@@ -361,7 +362,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                         display: "flex",
                         gap: 6,
                         flexWrap: "wrap",
-                        fontSize: 11,
+                        fontSize: "var(--fs-xs)",
                         color: "var(--text-2)",
                       }}
                     >
@@ -373,7 +374,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                           border: "1px solid var(--line)",
                         }}
                       >
-                        yt-dlp 2026.10.26
+                        yt-dlp {ytdlp.version}
                       </span>
                       <span
                         style={{
@@ -383,7 +384,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                           border: "1px solid var(--line)",
                         }}
                       >
-                        FFmpeg 9.0.2
+                        FFmpeg {ffmpeg.version}
                       </span>
                       <span
                         style={{
@@ -393,7 +394,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                           border: "1px solid var(--line)",
                         }}
                       >
-                        Deno 2.9.8
+                        Deno {deno.version}
                       </span>
                     </div>
 
@@ -402,7 +403,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                       size="lg"
                       onClick={handleInstall}
                       className="font-display"
-                      style={{ fontSize: 13, letterSpacing: "0.02em", padding: "0 22px" }}
+                      style={{ fontSize: "var(--fs-md)", letterSpacing: "0.02em", padding: "0 22px" }}
                     >
                       <Download size={16} />
                       {defaults?.already_installed ? t.installer.updateNow : t.installer.installNow}
@@ -413,10 +414,10 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
 
               {phase === "running" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "8px 0" }}>
-                  <div className="font-display" style={{ fontSize: 20 }}>
+                  <div className="font-display" style={{ fontSize: "var(--fs-xl)" }}>
                     {t.installer.installing}
                   </div>
-                  <div style={{ fontSize: 13, color: "var(--text-2)" }}>
+                  <div style={{ fontSize: "var(--fs-md)", color: "var(--text-2)" }}>
                     {t.installer.installingBody}
                   </div>
                   <StripeProgress
@@ -430,7 +431,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                     style={{
                       display: "flex",
                       justifyContent: "space-between",
-                      fontSize: 12,
+                      fontSize: "var(--fs-sm)",
                       color: "var(--text-2)",
                     }}
                   >
@@ -459,10 +460,10 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                       <Check size={20} strokeWidth={2.8} />
                     </div>
                     <div>
-                      <h2 className="font-display" style={{ margin: 0, fontSize: 20 }}>
+                      <h2 className="font-display" style={{ margin: 0, fontSize: "var(--fs-xl)" }}>
                         {t.installer.doneTitle}
                       </h2>
-                      <div style={{ fontSize: 13, color: "var(--text-2)" }}>
+                      <div style={{ fontSize: "var(--fs-md)", color: "var(--text-2)" }}>
                         {t.installer.doneBody}
                       </div>
                     </div>
@@ -475,7 +476,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                       borderRadius: 8,
                       background: "var(--surface-2)",
                       border: "1px solid var(--line)",
-                      fontSize: 11.5,
+                      fontSize: "var(--fs-xs)",
                       color: "var(--text-2)",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
@@ -493,7 +494,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                       variant="primary"
                       size="lg"
                       className="font-display"
-                      style={{ fontSize: 13, letterSpacing: "0.02em" }}
+                      style={{ fontSize: "var(--fs-md)", letterSpacing: "0.02em" }}
                       onClick={() => {
                         const exe = installedExe || `${installDir}\\Boladão.exe`;
                         api.launchInstalledBoladao(exe);
@@ -507,7 +508,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
 
               {phase === "error" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                  <div className="font-display" style={{ fontSize: 19, color: "var(--warn)" }}>
+                  <div className="font-display" style={{ fontSize: "var(--fs-xl)", color: "var(--warn)" }}>
                     {t.installer.failedTitle}
                   </div>
                   <div
@@ -517,7 +518,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                       borderRadius: 8,
                       background: "var(--surface-2)",
                       border: "1px solid var(--warn)",
-                      fontSize: 12,
+                      fontSize: "var(--fs-sm)",
                       color: "var(--text)",
                     }}
                   >
@@ -540,10 +541,10 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
               {phase === "ready" && (
                 <>
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    <h1 className="font-display" style={{ margin: 0, fontSize: 20 }}>
+                    <h1 className="font-display" style={{ margin: 0, fontSize: "var(--fs-xl)" }}>
                       {t.installer.uninstallTitle}
                     </h1>
-                    <div style={{ fontSize: 13, color: "var(--text-2)" }}>
+                    <div style={{ fontSize: "var(--fs-md)", color: "var(--text-2)" }}>
                       {t.installer.keepBefore}{" "}
                       <strong style={{ color: "var(--text)" }}>{t.installer.musicFolder}</strong>{" "}
                       {t.installer.and}{" "}
@@ -575,7 +576,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                       variant="primary"
                       onClick={handleUninstall}
                       className="font-display"
-                      style={{ fontSize: 12.5, letterSpacing: "0.02em" }}
+                      style={{ fontSize: "var(--fs-md)", letterSpacing: "0.02em" }}
                     >
                       <Trash2 size={15} /> {t.installer.uninstallButton}
                     </Button>
@@ -585,7 +586,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
 
               {phase === "running" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                  <div className="font-display" style={{ fontSize: 19 }}>
+                  <div className="font-display" style={{ fontSize: "var(--fs-xl)" }}>
                     {t.installer.removingTitle}
                   </div>
                   <StripeProgress
@@ -594,7 +595,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                     speedBps={8 * 1024 * 1024}
                     height={12}
                   />
-                  <div className="font-mono-num" style={{ fontSize: 12, color: "var(--text-2)" }}>
+                  <div className="font-mono-num" style={{ fontSize: "var(--fs-sm)", color: "var(--text-2)" }}>
                     {stage}
                   </div>
                 </div>
@@ -602,10 +603,10 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
 
               {phase === "done" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                  <div className="font-display" style={{ fontSize: 20 }}>
+                  <div className="font-display" style={{ fontSize: "var(--fs-xl)" }}>
                     {t.installer.uninstalledTitle}
                   </div>
-                  <div style={{ fontSize: 13, color: "var(--text-2)" }}>
+                  <div style={{ fontSize: "var(--fs-md)", color: "var(--text-2)" }}>
                     {t.installer.uninstalledBody}
                   </div>
                   <div style={{ display: "flex", justifyContent: "flex-end" }}>
@@ -613,7 +614,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
                       variant="primary"
                       onClick={winClose}
                       className="font-display"
-                      style={{ fontSize: 12.5 }}
+                      style={{ fontSize: "var(--fs-md)" }}
                     >
                       {t.installer.closeButton}
                     </Button>
@@ -623,10 +624,10 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
 
               {phase === "error" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div className="font-display" style={{ fontSize: 18, color: "var(--warn)" }}>
+                  <div className="font-display" style={{ fontSize: "var(--fs-xl)", color: "var(--warn)" }}>
                     {t.installer.uninstallError}
                   </div>
-                  <div className="font-mono-num" style={{ fontSize: 12 }}>
+                  <div className="font-mono-num" style={{ fontSize: "var(--fs-sm)" }}>
                     {errorMsg}
                   </div>
                   <div style={{ display: "flex", justifyContent: "flex-end" }}>
@@ -651,17 +652,17 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          fontSize: 11.5,
+          fontSize: "var(--fs-xs)",
           zIndex: 20,
         }}
       >
         <span className="font-mono-num" style={{ color: "var(--text-3)" }}>
-          Boladão v{defaults?.app_version || "1.0.0"} · Windows x64
+          Boladão {defaults && `v${defaults.app_version} `}· Windows x64
         </span>
         <span
           className="font-mono-num"
           style={{
-            fontSize: 11,
+            fontSize: "var(--fs-xs)",
             letterSpacing: "0.02em",
             color: "var(--text-3)",
             display: "inline-flex",
@@ -669,7 +670,7 @@ export const InstallerView: React.FC<Props> = ({ launchMode }) => {
             gap: 1,
           }}
         >
-          <span style={{ color: "var(--accent-text)", fontWeight: 700 }}>@</span>
+          <span style={{ color: "var(--accent-text)", fontWeight: "var(--fw-strong)" }}>@</span>
           <span>aekasota</span>
         </span>
       </footer>

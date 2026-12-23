@@ -1,0 +1,104 @@
+.st-track {overflow-x:auto}
+
+.timeline {
+  height: 67px;
+  position: relative;
+  touch-action: none;
+  cursor: crosshair;
+  background: var(--surface-2);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.timeline * {
+  pointer-events: none;
+}
+.timeline .st-wave {
+  position: absolute;
+  inset: 7px 0 17px;
+  background: var(--text-2);
+  mask-size: 100% 100%;
+}
+.time-selection {
+  position: absolute;
+  top: 0;
+  bottom: 16px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-block: 1px solid var(--accent);
+  /* Veils the rest of the rail in the theme's own background (no shadow) */
+  outline: 2000px solid color-mix(in srgb, var(--bg) 45%, transparent);
+  clip-path: inset(0 -2000px);
+}
+.time-selection div {
+  cursor: grab;
+  pointer-events: auto;
+  height: 9px;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+@supports not (color: color-mix(in srgb, red, red)) {
+  .time-selection div {
+    background: var(--accent);
+    opacity: 0.55;
+  }
+}
+.timeline .time-handle {
+  cursor: ew-resize;
+  pointer-events: auto;
+  position: absolute;
+  transform: translateX(-50%);
+  height: 51px;
+  width: 12px;
+  top: 0;
+  background: var(--accent);
+  border-radius: 4px;
+}
+.timeline .time-handle:after {
+  content: "";
+  position: absolute;
+  inset: 19px 5px;
+  background: var(--on-accent);
+}
+.time-handle:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.timeline i {
+  position: absolute;
+  top: 0;
+  bottom: 16px;
+  width: 2px;
+  background: var(--text);
+}
+.st-scrub .st-ticks {
+  position: absolute;
+  inset: auto 4px 2px;
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-2xs);
+}
+
+.phone-timeline {display:grid; gap:8px; min-width:0; grid-template-columns:minmax(0,1fr)}
+.phone-timeline .st-track {overscroll-behavior-x:contain}
+.phone-timeline .timeline {
+  height:108px;
+  touch-action:pan-x pan-y pinch-zoom;
+  border-radius:9px;
+  background:repeating-linear-gradient(125deg,transparent 0 5px,var(--line) 5px 6px),var(--surface-2);
+}
+.phone-timeline .time-handle,
+.phone-timeline .time-selection div {touch-action:none}
+.phone-timeline .time-selection div {height:100%}
+.phone-timeline .timeline .time-handle {
+  background:transparent;
+  width:44px;
+  height:44px;
+  transform:none;
+}
+.phone-timeline .time-handle[data-handle=out] {top:46px; margin-left:-32px}
+.phone-timeline .time-handle[data-handle=in] {margin-left:-12px}
+.phone-timeline .timeline .time-handle::after {
+  top:0; bottom:0; left:3px; width:18px; border-radius:5px;
+  background:linear-gradient(var(--on-accent),var(--on-accent)) center/2px 14px no-repeat,var(--accent);
+}
+.phone-timeline .timeline .time-handle[data-handle=out]::after {left:23px}
+.phone-timeline .timeline i {opacity:.75}
+.phone-timeline .st-ticks {color:var(--text-2);font-size:var(--fs-2xs)}

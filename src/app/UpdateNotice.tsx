@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { motion } from "motion/react";
-import { Button, Popover, SPRING_UI } from "../ui/Primitives";
-import { useSettingsStore } from "../stores/settingsStore";
+import { Button, Popover, SPRING_UI, StableLabel } from "../ui/Primitives";
+import { useReduceMotion } from "./motion";
 
 /**
  * Status-bar chip for an update that is ready. Its details open by themselves once, without taking
@@ -17,6 +17,8 @@ export const UpdateChip: React.FC<{
   laterLabel: string;
   busy: boolean;
   error?: string | null;
+  /** Why this install cannot update itself (`get_update_blocker`); hides the action. */
+  blocked?: string | null;
   autoOpen?: boolean;
   onAction: () => void;
 }> = ({
@@ -29,11 +31,12 @@ export const UpdateChip: React.FC<{
   laterLabel,
   busy,
   error,
+  blocked,
   autoOpen = false,
   onAction,
 }) => {
   const [open, setOpen] = useState(autoOpen);
-  const reduceMotion = useSettingsStore((s) => s.settings.reduce_motion);
+  const reduceMotion = useReduceMotion();
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
@@ -59,15 +62,17 @@ export const UpdateChip: React.FC<{
         >
           <div className="update-pop-title">{title}</div>
           <p className="update-pop-text">{body}</p>
-          {error && (
+          {(blocked || error) && (
             <p className="update-pop-text" role="alert" style={{ color: "var(--warn)" }}>
-              {error}
+              {blocked || error}
             </p>
           )}
           <div className="update-pop-actions">
-            <Button size="sm" variant="primary" disabled={busy} onClick={onAction}>
-              {busy ? busyLabel : actionLabel}
-            </Button>
+            {!blocked && (
+              <Button size="sm" variant="primary" disabled={busy} onClick={onAction}>
+                <StableLabel options={[actionLabel, busyLabel]} value={busy ? busyLabel : actionLabel} />
+              </Button>
+            )}
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
               {laterLabel}
             </Button>

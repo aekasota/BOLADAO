@@ -1,0 +1,168 @@
+name: Pacote macOS
+
+# The one recipe of the macOS package (universal .dmg, and the same app as the archive the automatic
+# update installs). The release calls it and signs what comes out; there is no signing here and no
+# secret reaches this job. It does not run on every push, only by hand (Actions → Pacote macOS → Run
+# workflow): run it before publishing a release, because nothing else tries this recipe.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build (default, the one that started the workflow)
+        type: string
+        default: ""
+      upload:
+        description: Keep the packages as an artifact, for the release (about 400 MB)
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Keep the packages as an artifact (about 400 MB)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: universal
+    # The oldest macOS the app runs on comes from MACOSX_DEPLOYMENT_TARGET, not from the runner, so
+    # the job follows GitHub's newest image instead of a pinned one that gets retired.
+    runs-on: macos-latest
+    timeout-minutes: 150
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+      CARGO_PROFILE_RELEASE_LTO: thin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # FFmpeg is compiled from its sources for each processor. The Apple Silicon copy is the one
+      # the CI keeps on main. Each one is saved as soon as it is ready: a package that fails its
+      # test must not throw the compilation away.
+      - name: Restore engines (Apple Silicon)
+        id: silicon
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/cache
+            vendor/bin/aarch64-apple-darwin
+          key: engines-macos-aarch64-${{ hashFiles('vendor/aarch64-apple-darwin.json', 'vendor/ffmpeg-sources.json', 'scripts/fetch-binaries.py', 'scripts/build-ffmpeg-macos.sh') }}
+
+      - name: Restore engines (Intel)
+        id: intel
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor/bin/x86_64-apple-darwin
+          key: engines-macos-x86_64-${{ hashFiles('vendor/x86_64-apple-darwin.json', 'vendor/ffmpeg-sources.json', 'scripts/fetch-binaries.py', 'scripts/build-ffmpeg-macos.sh') }}
+
+      - name: Fetch engines (pinned versions, checksums verified, FFmpeg built from source)
+        run: |
+          python3 scripts/fetch-binaries.py aarch64-apple-darwin
+          python3 scripts/fetch-binaries.py x86_64-apple-darwin
+          for engine in ytdlp/yt-dlp deno/deno ffmpeg/ffmpeg ffmpeg/ffprobe; do
+            lipo "vendor/bin/aarch64-apple-darwin/$engine" -verify_arch arm64
+            lipo "vendor/bin/x86_64-apple-darwin/$engine" -verify_arch x86_64
+          done
+
+      - name: Save engines (Apple Silicon)
+        if: steps.silicon.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/cache
+            vendor/bin/aarch64-apple-darwin
+          key: ${{ steps.silicon.outputs.cache-primary-key }}
+
+      - name: Save engines (Intel)
+        if: steps.intel.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor/bin/x86_64-apple-darwin
+          key: ${{ steps.intel.outputs.cache-primary-key }}
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      # Saved only on main: a cache made on a tag serves nobody else and pushes the useful ones out
+      # of the quota.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          shared-key: macos-package
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build the universal app
+        run: npx tauri build --target universal-apple-darwin --no-bundle -- --locked
+
+      # hdiutil fails now and then on the runners ("Resource busy"); only the packaging is repeated.
+      - name: Package the .app and .dmg
+        run: |
+          for attempt in 1 2 3; do
+            if npx tauri bundle --target universal-apple-darwin --bundles app,dmg; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 20
+            rm -f src-tauri/target/universal-apple-darwin/release/bundle/macos/rw.*.dmg
+          done
+
+      - name: Name the packages
+        run: |
+          mkdir -p out
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          app="$(basename "$bundle"/macos/*.app)"
+          cp "$bundle"/dmg/*.dmg out/Boladao-macos.dmg
+          # macOS keeps extended attributes in a `._<name>` file beside each entry, and v1.3.0
+          # installs the first entry that ends in `.app`: a `._Boladão.app` would replace the app
+          # with a useless file. Checked with Python because the macOS tar hides those entries.
+          COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -czf out/Boladao-macos.app.tar.gz -C "$bundle/macos" "$app"
+          python3 - out/Boladao-macos.app.tar.gz <<'EOF'
+          import sys, tarfile
+          names = tarfile.open(sys.argv[1]).getnames()
+          roots = {name.split("/")[0] for name in names}
+          extra = [name for name in names if "/._" in "/" + name]
+          if extra or len(roots) != 1:
+              sys.exit(f"Pacote com entradas a mais: {extra[:3]} {sorted(roots)}")
+          EOF
+
+      - name: Mount, open and check
+        env:
+          OUT_DIR: ${{ runner.temp }}/package-test
+        run: bash scripts/test-macos-package.sh out/Boladao-macos.dmg out/Boladao-macos.app.tar.gz
+
+      - name: Keep the screenshots and logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-test-macos
+          path: ${{ runner.temp }}/package-test
+          if-no-files-found: ignore
+          retention-days: 5
+          overwrite: true
+
+      # Already compressed inside. Long enough to run only the failed jobs of a release again.
+      - name: Hand over the packages
+        if: inputs.upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-packages
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true

@@ -39,14 +39,30 @@ pub struct NetscapeCookieEntry {
 
 pub fn cookies_dir() -> PathBuf {
     let dir = app_local_dir().join("cookies");
-    let _ = fs::create_dir_all(&dir);
+    let _ = private_dir(&dir);
     dir
 }
 
 pub fn webview_profiles_dir() -> PathBuf {
     let dir = app_local_dir().join("webview-profiles");
-    let _ = fs::create_dir_all(&dir);
+    let _ = private_dir(&dir);
     dir
+}
+
+/// Creates `dir` (and missing parents) readable only by this user on Linux and macOS, and
+/// closes one left open (0755) by an older version. Session cookies live inside.
+fn private_dir(dir: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir)?;
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
+    }
+    #[cfg(not(unix))]
+    fs::create_dir_all(dir)
 }
 
 // Session cookies work like passwords. On Windows they are stored as `<platform>.cookies`, encrypted
@@ -66,6 +82,82 @@ fn account_key(platform_id: &str) -> &str {
     }
 }
 
+/// The platforms with an account (the list of Settings → Accounts). Any other id is refused
+/// before it becomes a file or folder name (F11-5).
+const PLATFORMS: &[&str] = &[
+    "youtube",
+    "instagram",
+    "tiktok",
+    "twitter",
+    "facebook",
+    "twitch",
+    "vimeo",
+];
+pub fn known_key(platform_id: &str) -> Result<&'static str, String> {
+    let id = account_key(platform_id);
+    PLATFORMS.iter().copied().find(|p| *p == id).ok_or_else(|| {
+        tr!(
+            "Plataforma desconhecida.",
+            "Unknown platform.",
+            "Plataforma desconocida."
+        )
+    })
+}
+
+fn platform_name(key: &str) -> &str {
+    match key {
+        "youtube" => "YouTube",
+        "instagram" => "Instagram",
+        "tiktok" => "TikTok",
+        "twitter" => "X / Twitter",
+        "facebook" => "Facebook",
+        "twitch" => "Twitch",
+        "vimeo" => "Vimeo",
+        other => other,
+    }
+}
+/// The sites whose cookies belong to each account.
+fn platform_domains(key: &str) -> &'static [&'static str] {
+    match key {
+        "youtube" => &["youtube.com", "google.com", "youtu.be"],
+        "instagram" => &["instagram.com"],
+        "tiktok" => &["tiktok.com"],
+        "twitter" => &["x.com", "twitter.com"],
+        "facebook" => &["facebook.com"],
+        "twitch" => &["twitch.tv"],
+        "vimeo" => &["vimeo.com"],
+        _ => &[],
+    }
+}
+/// An imported `cookies.txt` keeps only the cookies of its platform: exporting every
+/// cookie of a browser is common, and the bank's session has no place here (F11-6).
+fn keep_platform(raw: &str, key: &str) -> String {
+    let domains = platform_domains(key);
+    let mut out = raw
+        .lines()
+        .filter(|line| {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') && !trimmed.starts_with("#HttpOnly_")
+            {
+                return true;
+            }
+            let host = trimmed
+                .trim_start_matches("#HttpOnly_")
+                .split('\t')
+                .next()
+                .unwrap_or("")
+                .trim_start_matches('.')
+                .to_ascii_lowercase();
+            domains
+                .iter()
+                .any(|d| host == *d || host.ends_with(&format!(".{d}")))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    out.push('\n');
+    out
+}
+
 fn store_file(dir: &Path, key: &str) -> PathBuf {
     dir.join(format!("{key}.cookies"))
 }
@@ -83,7 +175,7 @@ fn run_dir(dir: &Path) -> PathBuf {
 /// readable only by this user from the moment it exists.
 fn write_private_file(dir: &Path, path: &Path, contents: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
-    fs::create_dir_all(dir)?;
+    private_dir(dir)?;
     let tmp = dir.join(format!(".{}.tmp", Uuid::new_v4().simple()));
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
@@ -103,7 +195,11 @@ fn write_private_file(dir: &Path, path: &Path, contents: &[u8]) -> std::io::Resu
 }
 
 fn save_error(e: std::io::Error) -> String {
-    tr!("Erro salvando cookies: {e}", "Error saving cookies: {e}", "Error al guardar las cookies: {e}")
+    tr!(
+        "Erro ao salvar os cookies: {e}",
+        "Error saving cookies: {e}",
+        "Error al guardar las cookies: {e}"
+    )
 }
 
 #[cfg(windows)]
@@ -117,7 +213,9 @@ fn save_store_in(dir: &Path, key: &str, plaintext: &str) -> Result<(), String> {
 #[cfg(windows)]
 fn load_store_in(dir: &Path, key: &str) -> Option<String> {
     if let Ok(blob) = fs::read(store_file(dir, key)) {
-        return dpapi_unprotect(&blob).ok().and_then(|plain| String::from_utf8(plain).ok());
+        return dpapi_unprotect(&blob)
+            .ok()
+            .and_then(|plain| String::from_utf8(plain).ok());
     }
     let legacy = fs::read_to_string(legacy_file(dir, key)).ok()?;
     let _ = save_store_in(dir, key, &legacy);
@@ -184,7 +282,10 @@ fn migrate_legacy_in(dir: &Path) {
     for entry in entries.flatten() {
         let path = entry.path();
         if path.extension().map(|ext| ext == "txt").unwrap_or(false) {
-            let key = path.file_stem().and_then(|s| s.to_str()).map(str::to_string);
+            let key = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .map(str::to_string);
             if let (Some(key), Ok(raw)) = (key, fs::read_to_string(&path)) {
                 if save_store_in(dir, &key, &raw).is_ok() {
                     let _ = fs::remove_file(&path);
@@ -227,17 +328,79 @@ impl CookieLease {
     }
 }
 
+/// Runs that end together take turns to merge their cookies into the store.
+static LEASE_MERGE: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+
 impl Drop for CookieLease {
     fn drop(&mut self) {
         // yt-dlp dumps its cookie jar back into this file on exit. A run killed mid-write can leave
         // a truncated file, so only a file that still holds cookies replaces the stored ones.
         if let Ok(updated) = fs::read_to_string(&self.path) {
-            if updated != self.original && netscape_cookie_stats(&updated).0 > 0 {
-                let _ = save_store_in(&self.dir, &self.key, &updated);
+            if updated != self.original && netscape_cookie_stats(&updated, &self.key).0 > 0 {
+                let _turn = LEASE_MERGE.lock();
+                let current = load_store_in(&self.dir, &self.key);
+                // Only what this run changed goes in, so another run's rotation survives.
+                let merged = match current {
+                    Some(current) if current != self.original => {
+                        merge_jar(&current, &self.original, &updated)
+                    }
+                    _ => updated,
+                };
+                let _ = save_store_in(&self.dir, &self.key, &merged);
             }
         }
         let _ = fs::remove_file(&self.path);
     }
+}
+
+/// A Netscape line keyed by (domain, path, name).
+fn jar_lines(raw: &str) -> Vec<((String, String, String), &str)> {
+    raw.lines()
+        .filter_map(|line| {
+            let cols = line.trim_end_matches('\r').split('\t').collect::<Vec<_>>();
+            if cols.len() < 7 || line.starts_with('#') && !line.starts_with("#HttpOnly_") {
+                return None;
+            }
+            let domain = cols[0]
+                .trim_start_matches("#HttpOnly_")
+                .to_ascii_lowercase();
+            Some(((domain, cols[2].to_owned(), cols[5].to_owned()), line))
+        })
+        .collect()
+}
+/// Applies to `current` what one run changed between `original` and `updated`: new and
+/// rotated cookies replace theirs, cookies the site removed go away, the rest stays.
+fn merge_jar(current: &str, original: &str, updated: &str) -> String {
+    let before = jar_lines(original).into_iter().collect::<BTreeMap<_, _>>();
+    let after = jar_lines(updated);
+    let after_keys = after
+        .iter()
+        .map(|(k, _)| k)
+        .collect::<std::collections::HashSet<_>>();
+    let changed = after
+        .iter()
+        .filter(|(k, line)| before.get(k) != Some(line))
+        .cloned()
+        .collect::<BTreeMap<_, _>>();
+    let mut out = String::from(
+        "# Netscape HTTP Cookie File\n# https://curl.se/docs/http-cookies.html\n# Generated by Boladao\n\n",
+    );
+    let mut written = std::collections::HashSet::new();
+    for (key, line) in jar_lines(current) {
+        if before.contains_key(&key) && !after_keys.contains(&key) {
+            continue;
+        }
+        out.push_str(changed.get(&key).copied().unwrap_or(line));
+        out.push('\n');
+        written.insert(key);
+    }
+    for (key, line) in &changed {
+        if !written.contains(key) {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
 }
 
 /// Decides how yt-dlp receives cookies for a platform. When a file is needed, the returned lease
@@ -246,7 +409,9 @@ pub fn prepare_cookie_source(
     platform_id: &str,
     accounts: &BTreeMap<String, ConnectedAccount>,
 ) -> (CookieSource, Option<CookieLease>) {
-    let key = account_key(platform_id);
+    let Ok(key) = known_key(platform_id) else {
+        return (CookieSource::None, None);
+    };
     match accounts.get(key).map(|acc| acc.auth_kind) {
         Some(AccountAuthKind::FirefoxBrowser) => (CookieSource::FirefoxBrowser, None),
         Some(AccountAuthKind::EmbeddedCookies | AccountAuthKind::ImportedCookiesFile) => {
@@ -259,10 +424,9 @@ pub fn prepare_cookie_source(
     }
 }
 
-/// Counts valid Netscape cookie lines and finds the earliest expiry among them.
-pub fn netscape_cookie_stats(raw: &str) -> (usize, Option<i64>) {
-    let mut count = 0usize;
-    let mut earliest: Option<i64> = None;
+/// Counts valid Netscape cookie lines and tells when the sign-in they hold expires.
+pub fn netscape_cookie_stats(raw: &str, platform_id: &str) -> (usize, Option<i64>) {
+    let mut cookies = vec![];
     for line in raw.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() || (trimmed.starts_with('#') && !trimmed.starts_with("#HttpOnly_")) {
@@ -270,15 +434,95 @@ pub fn netscape_cookie_stats(raw: &str) -> (usize, Option<i64>) {
         }
         let cols: Vec<&str> = trimmed.split('\t').collect();
         if cols.len() >= 7 {
-            count += 1;
-            if let Ok(exp) = cols[4].parse::<i64>() {
-                if exp > 0 {
-                    earliest = Some(earliest.map_or(exp, |prev| prev.min(exp)));
-                }
+            let expires = cols[4].parse::<i64>().unwrap_or(0);
+            cookies.push((cols[5], expires, trimmed.starts_with("#HttpOnly_")));
+        }
+    }
+    (cookies.len(), session_expiry(platform_id, &cookies))
+}
+
+/// The cookies that keep each platform signed in.
+fn login_cookies(platform_id: &str) -> &'static [&'static str] {
+    match account_key(platform_id) {
+        "youtube" => &[
+            "SID",
+            "HSID",
+            "SSID",
+            "APISID",
+            "SAPISID",
+            "__Secure-1PSID",
+            "__Secure-3PSID",
+            "__Secure-1PAPISID",
+            "__Secure-3PAPISID",
+            "LOGIN_INFO",
+        ],
+        "instagram" => &["sessionid", "ds_user_id"],
+        "tiktok" => &["sessionid", "sessionid_ss", "sid_tt", "sid_guard"],
+        "twitter" => &["auth_token", "ct0"],
+        "facebook" => &["c_user", "xs"],
+        "twitch" => &["auth-token"],
+        "vimeo" => &["vimeo"],
+        _ => &[],
+    }
+}
+
+/// When the sign-in stops working: the first of its login cookies to expire. A short-lived
+/// telemetry cookie never counts. Without known login cookies, the longest-lived HttpOnly
+/// cookie (or any cookie) decides. Session cookies carry no date: `None`.
+fn session_expiry(platform_id: &str, cookies: &[(&str, i64, bool)]) -> Option<i64> {
+    let dated = || cookies.iter().filter(|(_, at, _)| *at > 0);
+    let login = login_cookies(platform_id);
+    dated()
+        .filter(|(name, _, _)| login.contains(name))
+        .map(|(_, at, _)| *at)
+        .min()
+        .or_else(|| {
+            dated()
+                .filter(|(_, _, http_only)| *http_only)
+                .map(|(_, at, _)| *at)
+                .max()
+        })
+        .or_else(|| dated().map(|(_, at, _)| *at).max())
+}
+
+/// Cookies read from the login window, page by page (`host` is the page each list came
+/// from). The webview gives the domain without its leading dot, so the scope is inferred:
+/// a cookie of a parent domain was set for subdomains; one of the page's own host is
+/// host-only, and `__Host-` cookies always are. A cookie seen from two pages is kept once.
+fn harvest_entries(
+    pages: Vec<(&str, Vec<tauri::webview::cookie::Cookie<'static>>)>,
+) -> Vec<NetscapeCookieEntry> {
+    let mut entries: Vec<NetscapeCookieEntry> = Vec::new();
+    for (host, cookies) in pages {
+        for c in cookies {
+            let domain = c.domain().unwrap_or("").trim().to_ascii_lowercase();
+            if domain.is_empty() {
+                continue;
+            }
+            let include_subdomains =
+                !c.name().starts_with("__Host-") && !domain.eq_ignore_ascii_case(host);
+            let entry = NetscapeCookieEntry {
+                include_subdomains,
+                path: c.path().unwrap_or("/").to_string(),
+                secure: c.secure().unwrap_or(true),
+                expires_unix: c
+                    .expires_datetime()
+                    .map(|dt| dt.unix_timestamp().max(0) as u64)
+                    .unwrap_or(0),
+                http_only: c.http_only().unwrap_or(false),
+                name: c.name().to_string(),
+                value: c.value().to_string(),
+                domain,
+            };
+            if !entries
+                .iter()
+                .any(|e| e.domain == entry.domain && e.path == entry.path && e.name == entry.name)
+            {
+                entries.push(entry);
             }
         }
     }
-    (count, earliest)
+    entries
 }
 
 #[cfg(windows)]
@@ -288,12 +532,18 @@ fn dpapi_protect(plain: &[u8]) -> Result<Vec<u8>, String> {
         CryptProtectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
     };
     unsafe {
-        let input = CRYPT_INTEGER_BLOB { cbData: plain.len() as u32, pbData: plain.as_ptr() as *mut u8 };
+        let input = CRYPT_INTEGER_BLOB {
+            cbData: plain.len() as u32,
+            pbData: plain.as_ptr() as *mut u8,
+        };
         let entropy = CRYPT_INTEGER_BLOB {
             cbData: DPAPI_ENTROPY.len() as u32,
             pbData: DPAPI_ENTROPY.as_ptr() as *mut u8,
         };
-        let mut out = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
+        let mut out = CRYPT_INTEGER_BLOB {
+            cbData: 0,
+            pbData: std::ptr::null_mut(),
+        };
         let ok = CryptProtectData(
             &input,
             std::ptr::null(),
@@ -324,12 +574,18 @@ fn dpapi_unprotect(blob: &[u8]) -> Result<Vec<u8>, String> {
         CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
     };
     unsafe {
-        let input = CRYPT_INTEGER_BLOB { cbData: blob.len() as u32, pbData: blob.as_ptr() as *mut u8 };
+        let input = CRYPT_INTEGER_BLOB {
+            cbData: blob.len() as u32,
+            pbData: blob.as_ptr() as *mut u8,
+        };
         let entropy = CRYPT_INTEGER_BLOB {
             cbData: DPAPI_ENTROPY.len() as u32,
             pbData: DPAPI_ENTROPY.as_ptr() as *mut u8,
         };
-        let mut out = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
+        let mut out = CRYPT_INTEGER_BLOB {
+            cbData: 0,
+            pbData: std::ptr::null_mut(),
+        };
         let ok = CryptUnprotectData(
             &input,
             std::ptr::null_mut(),
@@ -355,14 +611,15 @@ fn dpapi_unprotect(blob: &[u8]) -> Result<Vec<u8>, String> {
     }
 }
 
-
 /// Formats cookies strictly following the Netscape `cookies.txt` specification expected by `yt-dlp`.
 pub fn format_netscape_cookies_txt(entries: &[NetscapeCookieEntry]) -> String {
     let mut out = String::from(
         "# Netscape HTTP Cookie File\n# https://curl.se/docs/http-cookies.html\n# Generated by Boladao\n\n",
     );
     for c in entries {
-        let raw_dom = c.domain.trim();
+        // Tabs and line breaks would add lines to the jar (F11-11).
+        let clean_dom = c.domain.replace(['\t', '\r', '\n'], "");
+        let raw_dom = clean_dom.trim();
         if raw_dom.is_empty() || c.name.trim().is_empty() {
             continue;
         }
@@ -378,7 +635,12 @@ pub fn format_netscape_cookies_txt(entries: &[NetscapeCookieEntry]) -> String {
         };
 
         let prefix = if c.http_only { "#HttpOnly_" } else { "" };
-        let path = if c.path.is_empty() { "/" } else { c.path.as_str() };
+        let clean_path = c.path.replace(['\t', '\r', '\n'], "");
+        let path = if clean_path.is_empty() {
+            "/"
+        } else {
+            clean_path.as_str()
+        };
         let secure = if c.secure { "TRUE" } else { "FALSE" };
         // Sanitize tabs/newlines so file structure cannot be broken
         let clean_name = c.name.replace(['\t', '\r', '\n'], "");
@@ -430,11 +692,7 @@ pub fn platform_login_urls(platform_id: &str) -> (&'static str, &'static [&'stat
 /// separate `data_directory` on Windows and Linux, a private (non-persistent) session on macOS,
 /// where WebKit has no data folders.
 pub fn open_isolated_login_window(app: &AppHandle, platform_id: &str) -> Result<String, String> {
-    let key = if platform_id == "youtube_music" {
-        "youtube"
-    } else {
-        platform_id
-    };
+    let key = known_key(platform_id)?;
     let label = format!("login-{key}");
     if let Some(existing) = app.get_webview_window(&label) {
         let _ = existing.set_focus();
@@ -442,9 +700,11 @@ pub fn open_isolated_login_window(app: &AppHandle, platform_id: &str) -> Result<
     }
 
     let (login_url, _) = platform_login_urls(key);
-    let parsed_url: url::Url = login_url.parse().map_err(|e: url::ParseError| e.to_string())?;
+    let parsed_url: url::Url = login_url
+        .parse()
+        .map_err(|e: url::ParseError| e.to_string())?;
     let profile_dir = webview_profiles_dir().join(key);
-    let _ = fs::create_dir_all(&profile_dir);
+    let _ = private_dir(&profile_dir);
 
     let ua = if key == "youtube" {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"
@@ -452,22 +712,13 @@ pub fn open_isolated_login_window(app: &AppHandle, platform_id: &str) -> Result<
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     };
 
-    let display_name = match key {
-        "youtube" => "YouTube",
-        "instagram" => "Instagram",
-        "tiktok" => "TikTok",
-        "twitter" => "X / Twitter",
-        "facebook" => "Facebook",
-        "twitch" => "Twitch",
-        "vimeo" => "Vimeo",
-        other => other,
-    };
+    let display_name = platform_name(key);
 
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(parsed_url))
         .title(tr!(
-            "Entrar em {display_name} — depois clique em 'Concluir login' no Boladão",
-            "Sign in to {display_name}, then click 'Finish sign-in' in Boladão",
-            "Inicia sesión en {display_name} y después haz clic en 'Finalizar inicio de sesión' en Boladão"
+            "Entre em {display_name} e depois clique em “Concluir login” no Boladão",
+            "Sign in to {display_name}, then click “Finish sign-in” in Boladão",
+            "Inicia sesión en {display_name} y después haz clic en “Finalizar inicio de sesión” en Boladão"
         ))
         .inner_size(520.0, 680.0)
         .center()
@@ -480,9 +731,13 @@ pub fn open_isolated_login_window(app: &AppHandle, platform_id: &str) -> Result<
         let _ = profile_dir;
         builder.incognito(true)
     };
-    builder
-        .build()
-        .map_err(|e| tr!("Não foi possível abrir janela de login: {e}", "Couldn't open the sign-in window: {e}", "No se pudo abrir la ventana de inicio de sesión: {e}"))?;
+    builder.build().map_err(|e| {
+        tr!(
+            "Não foi possível abrir janela de login: {e}",
+            "Couldn't open the sign-in window: {e}",
+            "No se pudo abrir la ventana de inicio de sesión: {e}"
+        )
+    })?;
 
     Ok(label)
 }
@@ -493,50 +748,41 @@ pub fn harvest_login_window_cookies(
     app: &AppHandle,
     platform_id: &str,
 ) -> Result<ConnectedAccount, String> {
-    let key = if platform_id == "youtube_music" {
-        "youtube"
-    } else {
-        platform_id
-    };
+    let key = known_key(platform_id)?;
     let label = format!("login-{key}");
-    let win = app
-        .get_webview_window(&label)
-        .ok_or_else(|| tr!("A janela de login não está aberta. Clique em 'Entrar' primeiro.", "The sign-in window isn't open. Click 'Sign in' first.", "La ventana de inicio de sesión no está abierta. Haz clic en 'Iniciar sesión' primero."))?;
+    let win = app.get_webview_window(&label).ok_or_else(|| {
+        tr!(
+            "A janela de login não está aberta. Clique em “Entrar” primeiro.",
+            "The sign-in window isn't open. Click “Sign in” first.",
+            "La ventana de inicio de sesión no está abierta. Haz clic en “Iniciar sesión” primero."
+        )
+    })?;
 
     let (_, target_urls) = platform_login_urls(key);
-    let mut entries = Vec::new();
-    let mut earliest_exp: Option<i64> = None;
-
+    let mut pages = Vec::new();
     for raw_u in target_urls {
         let parsed: url::Url = raw_u.parse().map_err(|e: url::ParseError| e.to_string())?;
-        let cookies = win
-            .cookies_for_url(parsed)
-            .map_err(|e| tr!("Falha ao ler cookies da janela: {e}", "Couldn't read the cookies from the window: {e}", "No se pudieron leer las cookies de la ventana: {e}"))?;
-        for c in cookies {
-            let domain = c.domain().unwrap_or("").to_string();
-            if domain.is_empty() {
-                continue;
-            }
-            let exp_unix = c
-                .expires_datetime()
-                .map(|dt| dt.unix_timestamp().max(0) as u64)
-                .unwrap_or(0);
-            if exp_unix > 0 {
-                let ts = exp_unix as i64;
-                earliest_exp = Some(earliest_exp.map_or(ts, |prev| prev.min(ts)));
-            }
-            entries.push(NetscapeCookieEntry {
-                domain,
-                include_subdomains: true,
-                path: c.path().unwrap_or("/").to_string(),
-                secure: c.secure().unwrap_or(true),
-                expires_unix: exp_unix,
-                http_only: c.http_only().unwrap_or(false),
-                name: c.name().to_string(),
-                value: c.value().to_string(),
-            });
-        }
+        let host = parsed.host_str().unwrap_or_default().to_owned();
+        let cookies = win.cookies_for_url(parsed).map_err(|e| {
+            tr!(
+                "Falha ao ler os cookies da janela: {e}",
+                "Couldn't read the cookies from the window: {e}",
+                "No se pudieron leer las cookies de la ventana: {e}"
+            )
+        })?;
+        pages.push((host, cookies));
     }
+    let entries = harvest_entries(
+        pages
+            .iter()
+            .map(|(host, cookies)| (host.as_str(), cookies.clone()))
+            .collect(),
+    );
+    let dated = entries
+        .iter()
+        .map(|e| (e.name.as_str(), e.expires_unix as i64, e.http_only))
+        .collect::<Vec<_>>();
+    let earliest_exp = session_expiry(key, &dated);
 
     if entries.is_empty() {
         return Err(tr!("Nenhum cookie encontrado ainda. Conclua o login na janela aberta antes de confirmar.", "No cookies found yet. Finish signing in on the open window before confirming.", "Todavía no hay cookies. Termina de iniciar sesión en la ventana abierta antes de confirmar."));
@@ -556,18 +802,35 @@ pub fn harvest_login_window_cookies(
 }
 
 /// Imports an existing Netscape `cookies.txt` file chosen by the user.
-pub fn import_cookies_txt_file(platform_id: &str, src_path: &Path) -> Result<ConnectedAccount, String> {
-    let key = if platform_id == "youtube_music" {
-        "youtube"
-    } else {
-        platform_id
-    };
-    let raw = fs::read_to_string(src_path)
-        .map_err(|e| tr!("Não foi possível ler o arquivo de cookies: {e}", "Couldn't read the cookies file: {e}", "No se pudo leer el archivo de cookies: {e}"))?;
+pub fn import_cookies_txt_file(
+    platform_id: &str,
+    src_path: &Path,
+) -> Result<ConnectedAccount, String> {
+    let key = known_key(platform_id)?;
+    let raw = fs::read_to_string(src_path).map_err(|e| {
+        tr!(
+            "Não foi possível ler o arquivo de cookies: {e}",
+            "Couldn't read the cookies file: {e}",
+            "No se pudo leer el archivo de cookies: {e}"
+        )
+    })?;
 
-    let (count, earliest_exp) = netscape_cookie_stats(&raw);
+    if netscape_cookie_stats(&raw, key).0 == 0 {
+        return Err(tr!(
+            "Esse arquivo não parece ser um cookies.txt no formato Netscape.",
+            "This file doesn't look like a cookies.txt in Netscape format.",
+            "Este archivo no parece un cookies.txt en formato Netscape."
+        ));
+    }
+    let raw = keep_platform(&raw, key);
+    let (count, earliest_exp) = netscape_cookie_stats(&raw, key);
     if count == 0 {
-        return Err(tr!("Esse arquivo não parece ser um cookies.txt no formato Netscape.", "This file doesn't look like a cookies.txt in Netscape format.", "Este archivo no parece un cookies.txt en formato Netscape."));
+        let name = platform_name(key);
+        return Err(tr!(
+            "Esse arquivo não tem cookies de {name}.",
+            "This file has no {name} cookies.",
+            "Este archivo no tiene cookies de {name}."
+        ));
     }
 
     save_store_in(&cookies_dir(), key, &raw)?;
@@ -582,10 +845,9 @@ pub fn import_cookies_txt_file(platform_id: &str, src_path: &Path) -> Result<Con
 }
 
 pub fn logout_account(app: Option<&AppHandle>, platform_id: &str) {
-    let key = if platform_id == "youtube_music" {
-        "youtube"
-    } else {
-        platform_id
+    // An unknown id never becomes a path to delete.
+    let Ok(key) = known_key(platform_id) else {
+        return;
     };
     if let Some(h) = app {
         if let Some(win) = h.get_webview_window(&format!("login-{key}")) {
@@ -652,14 +914,23 @@ mod tests {
 
         migrate_legacy_in(dir.path());
 
-        assert!(!legacy_file(dir.path(), "instagram").exists(), "o .txt em texto puro precisa sumir");
-        assert!(!run_dir(dir.path()).exists(), "cópias de execução antigas precisam sumir");
+        assert!(
+            !legacy_file(dir.path(), "instagram").exists(),
+            "o .txt em texto puro precisa sumir"
+        );
+        assert!(
+            !run_dir(dir.path()).exists(),
+            "cópias de execução antigas precisam sumir"
+        );
         let blob = fs::read(store_file(dir.path(), "instagram")).unwrap();
         assert!(
             !String::from_utf8_lossy(&blob).contains("SEGREDO-DA-SESSAO"),
             "o cookie não pode aparecer no arquivo guardado"
         );
-        assert_eq!(load_store_in(dir.path(), "instagram").as_deref(), Some(SAMPLE));
+        assert_eq!(
+            load_store_in(dir.path(), "instagram").as_deref(),
+            Some(SAMPLE)
+        );
     }
 
     /// Without a keychain (the tests never use the real one), the saved cookies and the copy
@@ -674,7 +945,10 @@ mod tests {
         assert_eq!(mode(&store_file(dir.path(), "instagram")), 0o600);
         let lease = CookieLease::open_in(dir.path(), "instagram").unwrap();
         assert_eq!(mode(lease.path()), 0o600);
-        assert_eq!(load_store_in(dir.path(), "instagram").as_deref(), Some(SAMPLE));
+        assert_eq!(
+            load_store_in(dir.path(), "instagram").as_deref(),
+            Some(SAMPLE)
+        );
     }
 
     #[test]
@@ -689,13 +963,214 @@ mod tests {
         assert_eq!(fs::read_to_string(&copy).unwrap(), SAMPLE);
         fs::write(&copy, &refreshed).unwrap();
         drop(lease);
-        assert!(!copy.exists(), "a cópia em texto puro só existe enquanto o yt-dlp roda");
-        assert_eq!(load_store_in(dir.path(), "youtube").as_deref(), Some(refreshed.as_str()));
+        assert!(
+            !copy.exists(),
+            "a cópia em texto puro só existe enquanto o yt-dlp roda"
+        );
+        assert_eq!(
+            load_store_in(dir.path(), "youtube").as_deref(),
+            Some(refreshed.as_str())
+        );
 
         // A run killed mid-write leaves a truncated file: the stored cookies must survive.
         let lease = CookieLease::open_in(dir.path(), "youtube").unwrap();
         fs::write(lease.path(), "").unwrap();
         drop(lease);
-        assert_eq!(load_store_in(dir.path(), "youtube").as_deref(), Some(refreshed.as_str()));
+        assert_eq!(
+            load_store_in(dir.path(), "youtube").as_deref(),
+            Some(refreshed.as_str())
+        );
+    }
+
+    #[test]
+    fn only_known_platforms_become_file_names() {
+        assert_eq!(known_key("youtube"), Ok("youtube"));
+        assert_eq!(known_key("youtube_music"), Ok("youtube"));
+        for id in [
+            "vimeo",
+            "twitch",
+            "facebook",
+            "twitter",
+            "tiktok",
+            "instagram",
+        ] {
+            assert_eq!(known_key(id), Ok(id));
+        }
+        for bad in [
+            "..\\..\\x",
+            "../x",
+            "",
+            "youtube/../x",
+            "YOUTUBE",
+            "dailymotion",
+        ] {
+            assert!(known_key(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn an_imported_jar_keeps_only_the_platform_domains() {
+        let raw = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\ta\n#HttpOnly_accounts.google.com\tFALSE\t/\tTRUE\t1900000000\tLSID\tb\n.banco.example\tTRUE\t/\tTRUE\t1900000000\tSID\tbanco\nnotyoutube.com\tFALSE\t/\tTRUE\t0\tx\ty\n";
+        let kept = keep_platform(raw, "youtube");
+        assert!(kept.contains("\tSID\ta") && kept.contains("\tLSID\tb"));
+        assert!(
+            !kept.contains("banco") && !kept.contains("notyoutube"),
+            "{kept}"
+        );
+        assert_eq!(netscape_cookie_stats(&kept, "youtube").0, 2);
+        assert_eq!(
+            netscape_cookie_stats(&keep_platform(raw, "vimeo"), "vimeo").0,
+            0
+        );
+    }
+
+    #[test]
+    fn domains_and_paths_cannot_add_lines() {
+        let entry = |domain: &str, path: &str| NetscapeCookieEntry {
+            domain: domain.into(),
+            include_subdomains: false,
+            path: path.into(),
+            secure: true,
+            expires_unix: 0,
+            http_only: false,
+            name: "a".into(),
+            value: "1".into(),
+        };
+        let txt = format_netscape_cookies_txt(&[
+            entry(
+                "www.youtube.com",
+                "/\n.evil.example\tTRUE\t/\tTRUE\t0\tSID\troubado",
+            ),
+            entry(
+                "www.youtube.com\n.evil.example\tTRUE\t/\tTRUE\t0\tSID\troubado",
+                "/",
+            ),
+        ]);
+        assert!(!txt.contains("\n.evil.example"), "{txt}");
+        assert_eq!(netscape_cookie_stats(&txt, "youtube").0, 2, "{txt}");
+    }
+
+    #[test]
+    fn two_runs_that_end_together_keep_both_refreshed_cookies() {
+        let line = |name: &str, value: &str| {
+            format!(".youtube.com\tTRUE\t/\tTRUE\t1893456000\t{name}\t{value}\n")
+        };
+        let base = format!(
+            "# Netscape HTTP Cookie File\n{}{}{}",
+            line("A", "1"),
+            line("B", "1"),
+            line("C", "1")
+        );
+        let dir = tempfile::tempdir().unwrap();
+        save_store_in(dir.path(), "youtube", &base).unwrap();
+        let first = CookieLease::open_in(dir.path(), "youtube").unwrap();
+        let second = CookieLease::open_in(dir.path(), "youtube").unwrap();
+        // Each run rotates a different cookie; the second one also drops C.
+        let one = base.replace(&line("A", "1"), &line("A", "2"));
+        let two = base
+            .replace(&line("B", "1"), &line("B", "2"))
+            .replace(&line("C", "1"), "");
+        fs::write(first.path(), &one).unwrap();
+        fs::write(second.path(), &two).unwrap();
+        drop(first);
+        drop(second);
+        let saved = load_store_in(dir.path(), "youtube").unwrap();
+        assert!(saved.contains(&line("A", "2")), "{saved}");
+        assert!(saved.contains(&line("B", "2")), "{saved}");
+        assert!(!saved.contains("\tC\t"), "{saved}");
+        assert_eq!(netscape_cookie_stats(&saved, "youtube").0, 2);
+    }
+
+    #[test]
+    fn host_only_cookies_stay_on_their_host() {
+        use tauri::webview::cookie::Cookie;
+        let c = |name: &'static str, domain: &'static str| {
+            Cookie::build((name, "v"))
+                .domain(domain)
+                .path("/")
+                .secure(true)
+                .build()
+        };
+        let entries = harvest_entries(vec![
+            (
+                "www.youtube.com",
+                vec![
+                    c("SID", ".youtube.com"),
+                    c("VISITOR_INFO1_LIVE", "www.youtube.com"),
+                    c("__Host-GAPS", "www.youtube.com"),
+                ],
+            ),
+            ("music.youtube.com", vec![c("SID", ".youtube.com")]),
+        ]);
+        let scope = |name: &str| {
+            entries
+                .iter()
+                .find(|e| e.name == name)
+                .map(|e| (e.domain.clone(), e.include_subdomains))
+        };
+        assert_eq!(scope("SID"), Some(("youtube.com".into(), true)));
+        assert_eq!(
+            scope("VISITOR_INFO1_LIVE"),
+            Some(("www.youtube.com".into(), false))
+        );
+        assert_eq!(
+            scope("__Host-GAPS"),
+            Some(("www.youtube.com".into(), false))
+        );
+        assert_eq!(
+            entries.iter().filter(|e| e.name == "SID").count(),
+            1,
+            "a cookie seen from two pages is kept once"
+        );
+        let txt = format_netscape_cookies_txt(&entries);
+        assert!(txt.contains("\nwww.youtube.com\tFALSE\t/\tTRUE\t0\t__Host-GAPS\tv\n"));
+        assert!(txt.contains("\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tv\n"));
+    }
+
+    #[test]
+    fn the_account_lasts_as_long_as_its_login_cookies() {
+        let now = 1_800_000_000i64;
+        let youtube = [
+            ("GPS", now + 1800, false),
+            ("PREF", now + 63_072_000, false),
+            ("SAPISID", now + 31_536_000, false),
+            ("__Secure-3PSID", now + 31_000_000, true),
+        ];
+        assert_eq!(session_expiry("youtube", &youtube), Some(now + 31_000_000));
+        // Unknown platform: the longest-lived HttpOnly cookie, never a telemetry one.
+        let other = [
+            ("tracker", now + 600, false),
+            ("sess", now + 2_592_000, true),
+        ];
+        assert_eq!(session_expiry("dailymotion", &other), Some(now + 2_592_000));
+        assert_eq!(session_expiry("youtube", &[("SID", 0, true)]), None);
+        let raw = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t1800001800\tGPS\t1\n#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1831000000\t__Secure-3PSID\tx\n";
+        assert_eq!(netscape_cookie_stats(raw, "youtube"), (2, Some(1831000000)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cookie_folders_are_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let dir = tempfile::tempdir().unwrap();
+        let nested = dir.path().join("cookies").join("run");
+        private_dir(&nested).unwrap();
+        assert_eq!(mode(&dir.path().join("cookies")), 0o700);
+        assert_eq!(mode(&nested), 0o700);
+        let old = dir.path().join("antiga");
+        fs::create_dir(&old).unwrap();
+        fs::set_permissions(&old, fs::Permissions::from_mode(0o755)).unwrap();
+        private_dir(&old).unwrap();
+        assert_eq!(
+            mode(&old),
+            0o700,
+            "a folder from an older version is closed too"
+        );
+        let lease_dir = dir.path().join("store");
+        save_store_in(&lease_dir, "instagram", SAMPLE).unwrap();
+        let lease = CookieLease::open_in(&lease_dir, "instagram").unwrap();
+        assert_eq!(mode(&run_dir(&lease_dir)), 0o700);
+        drop(lease);
     }
 }

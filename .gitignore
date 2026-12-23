@@ -3,6 +3,7 @@ node_modules/
 
 # Frontend & Tauri build outputs
 build-web/
+build-mobile/
 dist/
 instalador/
 src-tauri/target/
@@ -34,6 +35,10 @@ cookies.txt
 *.snap.new
 coverage/
 .vitest/
+
+# Python bytecode left by the QA scripts
+__pycache__/
+*.pyc
 
 # Environment variables & local secrets
 .env

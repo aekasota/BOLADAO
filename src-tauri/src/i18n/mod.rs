@@ -136,7 +136,12 @@ pub fn system_locale() -> String {
         // "pt_BR.UTF-8" style values come back as "pt-BR"; "C" and "POSIX" mean no choice, and
         // then the interface is in English (see `system`), so the numbers follow it.
         sys_locale::get_locale()
-            .map(|tag| tag.split(['.', '@']).next().unwrap_or_default().replace('_', "-"))
+            .map(|tag| {
+                tag.split(['.', '@'])
+                    .next()
+                    .unwrap_or_default()
+                    .replace('_', "-")
+            })
             .filter(|tag| !tag.is_empty() && tag != "C" && tag != "POSIX")
             .unwrap_or_else(|| "en-US".to_string())
     }
@@ -155,9 +160,36 @@ macro_rules! tr {
     };
 }
 
+/// Lowercase without accents, for comparisons that should not care about either ("Canção"
+/// matches "cancao"), the same way the Library's search index folds its text.
+pub fn fold(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
+        .map(|c| match c {
+            'á' | 'à' | 'ã' | 'â' | 'ä' | 'å' => 'a',
+            'é' | 'ê' | 'è' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' | 'ø' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ý' | 'ÿ' => 'y',
+            'ñ' => 'n',
+            'ç' => 'c',
+            other => other,
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folding_ignores_case_and_accents() {
+        assert_eq!(fold("Canção do EXÍLIO"), "cancao do exilio");
+        assert_eq!(fold("A\u{301}UDIO Ñandú"), "audio nandu");
+        assert_eq!(fold("日本語"), "日本語");
+    }
 
     #[test]
     fn maps_system_tags_to_supported_languages() {
@@ -173,7 +205,13 @@ mod tests {
     #[test]
     fn messages_follow_the_current_language() {
         let file = "a.mp4";
-        let pick = || tr!("Arquivo {file} pronto", "File {file} ready", "Archivo {file} listo");
+        let pick = || {
+            tr!(
+                "Arquivo {file} pronto",
+                "File {file} ready",
+                "Archivo {file} listo"
+            )
+        };
         set(Lang::En);
         assert_eq!(pick(), "File a.mp4 ready");
         set(Lang::Es);

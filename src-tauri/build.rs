@@ -42,6 +42,13 @@ fn pack_component(
         );
     }
 
+    // Never label a stale local engine with a newer manifest version.
+    let installed = fs::read_to_string(src_dir.join(".version")).unwrap_or_default();
+    assert_eq!(
+        installed.trim_start_matches('\u{feff}').trim(),
+        entry.version,
+        "Motor {key} desatualizado. Execute scripts/fetch-binaries.ps1 ou scripts/fetch-binaries.py antes de compilar."
+    );
     let mut rel_files = Vec::new();
     collect_files_sorted(src_dir, src_dir, &mut rel_files)
         .unwrap_or_else(|e| panic!("Falha ao listar {}: {e}", src_dir.display()));
@@ -55,7 +62,17 @@ fn pack_component(
 
     let archive_path = out_dir.join(format!("{key}.tar.zst"));
     let stamp_path = out_dir.join(format!("{key}.stamp"));
-    let expected_stamp = format!("{}:{}:{}:{}", entry.version, entry.sha256, file_count, total_bytes);
+    // Level 19 takes minutes and only pays off in what is shipped; debug builds and tests use a
+    // fast one. The level is in the stamp, so no build reuses an archive made at the other.
+    let level = if env::var("PROFILE").as_deref() == Ok("release") {
+        19
+    } else {
+        3
+    };
+    let expected_stamp = format!(
+        "{}:{}:{}:{}:zstd{level}",
+        entry.version, entry.sha256, file_count, total_bytes
+    );
 
     let up_to_date = archive_path.exists()
         && stamp_path.exists()
@@ -69,8 +86,8 @@ fn pack_component(
             let file = File::create(&tmp_archive)
                 .unwrap_or_else(|e| panic!("Erro criando {}: {e}", tmp_archive.display()));
             let buf = BufWriter::with_capacity(1024 * 1024, file);
-            let mut zstd_enc = zstd::stream::write::Encoder::new(buf, 19)
-                .expect("Falha iniciando encoder zstd nível 19");
+            let mut zstd_enc = zstd::stream::write::Encoder::new(buf, level)
+                .expect("Falha iniciando encoder zstd");
             let _ = zstd_enc.multithread(threads);
             {
                 let mut tar_builder = tar::Builder::new(zstd_enc);
@@ -101,7 +118,10 @@ fn pack_component(
     // Compute SHA-256 of the compressed archive (cached in .sha256 alongside stamp)
     let sha_cache_path = out_dir.join(format!("{key}.archive_sha256"));
     let archive_sha = if up_to_date && sha_cache_path.exists() {
-        fs::read_to_string(&sha_cache_path).unwrap_or_default().trim().to_string()
+        fs::read_to_string(&sha_cache_path)
+            .unwrap_or_default()
+            .trim()
+            .to_string()
     } else {
         let mut hasher = Sha256::new();
         let mut f = File::open(&archive_path).unwrap();
@@ -121,9 +141,40 @@ fn pack_component(
     (file_count, total_bytes, archive_sha, archive_path)
 }
 
+/// The phone page is embedded from `build-mobile` (`npm run build:mobile`). A release without it
+/// would serve the phone an empty page, so it does not build; debug builds and tests go on with an
+/// empty folder.
+fn require_mobile_page(dir: &Path, profile: &str) {
+    if profile == "release" && !dir.join("index.html").is_file() {
+        panic!(
+            "Página do celular ausente: {} não existe. Rode `npm run build:mobile` (ou \
+             `npm run build`) antes do build de release.",
+            dir.join("index.html").display()
+        );
+    }
+    fs::create_dir_all(dir).unwrap_or_else(|e| panic!("Erro criando {}: {e}", dir.display()));
+}
+
 fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let repo_root = manifest_dir.parent().unwrap();
+    let mobile_page = repo_root.join("build-mobile");
+    println!("cargo:rerun-if-changed={}", mobile_page.display());
+    require_mobile_page(&mobile_page, &env::var("PROFILE").unwrap_or_default());
+
+    // When this build was made: the updater refuses packages signed before it, since the version
+    // in latest.json is not signed (F11-3). A reproducible build passes SOURCE_DATE_EPOCH.
+    println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
+    let built = env::var("SOURCE_DATE_EPOCH")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .unwrap_or_else(|| {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0)
+        });
+    println!("cargo:rustc-env=BOLADAO_BUILD_UNIX={built}");
     // Windows keeps its engines in vendor/bin (scripts/fetch-binaries.ps1); Linux and macOS in
     // vendor/bin/<target>, described by vendor/<target>.json (scripts/fetch-binaries.py).
     let vendor = repo_root.join("vendor");
@@ -131,13 +182,25 @@ fn main() {
     let (vendor_manifest_path, vendor_bin_dir) = if target.contains("windows") {
         (vendor.join("manifest.json"), vendor.join("bin"))
     } else {
-        (vendor.join(format!("{target}.json")), vendor.join("bin").join(&target))
+        (
+            vendor.join(format!("{target}.json")),
+            vendor.join("bin").join(&target),
+        )
     };
 
     println!("cargo:rerun-if-changed={}", vendor_manifest_path.display());
-    println!("cargo:rerun-if-changed={}", vendor_bin_dir.join("ytdlp").join(".version").display());
-    println!("cargo:rerun-if-changed={}", vendor_bin_dir.join("deno").join(".version").display());
-    println!("cargo:rerun-if-changed={}", vendor_bin_dir.join("ffmpeg").join(".version").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        vendor_bin_dir.join("ytdlp").join(".version").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        vendor_bin_dir.join("deno").join(".version").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        vendor_bin_dir.join("ffmpeg").join(".version").display()
+    );
 
     let raw_manifest = fs::read_to_string(&vendor_manifest_path).unwrap_or_else(|e| {
         panic!(
@@ -145,9 +208,8 @@ fn main() {
             vendor_manifest_path.display()
         )
     });
-    let entries: BTreeMap<String, VendorEntry> =
-        serde_json::from_str(&raw_manifest)
-            .unwrap_or_else(|e| panic!("{} inválido: {e}", vendor_manifest_path.display()));
+    let entries: BTreeMap<String, VendorEntry> = serde_json::from_str(&raw_manifest)
+        .unwrap_or_else(|e| panic!("{} inválido: {e}", vendor_manifest_path.display()));
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
     let threads = std::thread::available_parallelism()
@@ -169,9 +231,12 @@ fn main() {
 
     let mut const_list = Vec::new();
     for key in ["ytdlp", "deno", "ffmpeg"] {
-        let entry = entries
-            .get(key)
-            .unwrap_or_else(|| panic!("Componente {key} ausente em {}", vendor_manifest_path.display()));
+        let entry = entries.get(key).unwrap_or_else(|| {
+            panic!(
+                "Componente {key} ausente em {}",
+                vendor_manifest_path.display()
+            )
+        });
         let src_dir = vendor_bin_dir.join(key);
         let (file_count, total_bytes, archive_sha, archive_path) =
             pack_component(key, &src_dir, entry, &out_dir, threads);
@@ -200,7 +265,23 @@ fn main() {
         fs::write(&test_manifest, COMMON_CONTROLS_MANIFEST)
             .expect("Falha escrevendo tests.manifest");
         println!("cargo:rustc-link-arg-tests=/MANIFEST:EMBED");
-        println!("cargo:rustc-link-arg-tests=/MANIFESTINPUT:{}", test_manifest.display());
+        println!(
+            "cargo:rustc-link-arg-tests=/MANIFESTINPUT:{}",
+            test_manifest.display()
+        );
+        // The lib's own unit tests take no `-tests` link argument, and whether they import
+        // `TaskDialogIndirect` depends on which parts of the dialog plugin the linker pulls in, so
+        // any change elsewhere could stop them from starting. Loading comctl32 on first use instead
+        // lets every debug binary start; the dialogs of the app, which carries Tauri's manifest,
+        // still get Common Controls v6. Release binaries are left as they are.
+        // Cargo has no link argument for the lib's unit tests alone, so this reaches every debug
+        // target; the ones that never call comctl32 (the empty test harness of `main.rs`) would
+        // warn LNK4199, which only says the delay-load had nothing to do there.
+        if env::var("PROFILE").as_deref() == Ok("debug") {
+            println!("cargo:rustc-link-arg=/DELAYLOAD:comctl32.dll");
+            println!("cargo:rustc-link-arg=/IGNORE:4199");
+            println!("cargo:rustc-link-lib=delayimp");
+        }
     }
 
     tauri_build::build();
